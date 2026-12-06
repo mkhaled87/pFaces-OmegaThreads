@@ -11,6 +11,7 @@ discover_x_aps {
 	# argument 0.0: x_aps_bags
 	x_aps_bags{
         MemConfig               = "pfaces_rw_global";
+        requiresSubBuffering    = "true";
 	}
 
 	# argument 0.1: num_aps_subsets
@@ -35,6 +36,7 @@ discover_u_aps {
 	# argument 1.0: u_aps_bags
 	u_aps_bags{
         MemConfig               = "pfaces_rw_global";
+        requiresSubBuffering    = "true";
 	}
 
 	# argument 1.1: num_aps_subsets
@@ -59,5 +61,6 @@ construct_symmodel {
 	# argument 2.0: xu_posts_bags
 	xu_posts_bags{
         MemConfig               = "pfaces_rw_global";
+        requiresSubBuffering    = "true";
 	}
 }

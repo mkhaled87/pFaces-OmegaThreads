@@ -71,7 +71,7 @@ namespace pFacesOmegaKernels {
 		// some general private functions
 		void init_kernel();
 		void init_kernel_functions();
-		void create_instructions(std::vector<std::shared_ptr<pfacesInstruction>>& instrList, const cl::Device& targetDevice);
+		void create_instructions(std::vector<std::shared_ptr<pfacesInstruction>>& instrList, pfacesParallelProgram& parallelProgram);
 		void init_memory();
 
 		// some vars/funcs for: discover_x_aps (see func_discover_x_aps.cpp for implementation)
@@ -84,7 +84,7 @@ namespace pFacesOmegaKernels {
 		std::vector<char> x_aps_subsets_map;
 		void write_ss_ap_subset(char* pData, const std::vector<concrete_t> lb, const std::vector<concrete_t> ub);
 		void init_discover_x_aps();
-		void add_func_discover_x_aps(std::vector<std::shared_ptr<pfacesInstruction>>& instrList, const cl::Device& targetDevice);
+		void add_func_discover_x_aps(std::vector<std::shared_ptr<pfacesInstruction>>& instrList, pfacesParallelProgram& parallelProgram);
 		void init_mem_discover_x_aps();
 		
 		// some vars/funcs for: discover_u_aps (see func_discover_u_aps.cpp for implementation)
@@ -97,7 +97,7 @@ namespace pFacesOmegaKernels {
 		std::vector<char> u_aps_subsets_map;
 		void write_is_ap_subset(char* pData, const std::vector<concrete_t> lb, const std::vector<concrete_t> ub);
 		void init_discover_u_aps();
-		void add_func_discover_u_aps(std::vector<std::shared_ptr<pfacesInstruction>>& instrList, const cl::Device& targetDevice);
+		void add_func_discover_u_aps(std::vector<std::shared_ptr<pfacesInstruction>>& instrList, pfacesParallelProgram& parallelProgram);
 		void init_mem_discover_u_aps();	
 		
 		// some vars/funcs for: construct_symmodel (see func_construct_symmodel.cpp for implementation)
@@ -105,7 +105,7 @@ namespace pFacesOmegaKernels {
 		std::vector<symbolic_t> initial_states;
 		func_info func_info_construct_symmodel;
 		void init_construct_symmodel();
-		void add_func_construct_symmodel(std::vector<std::shared_ptr<pfacesInstruction>>& instrList, const cl::Device& targetDevice);
+		void add_func_construct_symmodel(std::vector<std::shared_ptr<pfacesInstruction>>& instrList, pfacesParallelProgram& parallelProgram);
 		void init_mem_construct_symmodel();	
 		
 

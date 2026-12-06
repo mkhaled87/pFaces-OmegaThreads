@@ -60,7 +60,7 @@ __kernel void discover_x_aps(
 		}
 	}
 
-	x_aps_bags[thread_idx] = total_ap_mask;
+	x_aps_bags[thread_idx - get_global_offset(0)] = total_ap_mask;
 }
 
 // K E R N E L   F U N C T I O N
@@ -104,5 +104,5 @@ __kernel void discover_u_aps(
 		}
 	}
 
-	u_aps_bags[thread_idx] = total_ap_mask;
+	u_aps_bags[thread_idx - get_global_offset(0)] = total_ap_mask;
 }

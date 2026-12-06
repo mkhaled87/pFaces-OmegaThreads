@@ -41,7 +41,7 @@ __kernel void construct_symmodel(__global xu_posts_t* xu_posts_bags){
 
 	thread_idx_x = UNIVERSAL_INDEX_X;
 	thread_idx_u = UNIVERSAL_INDEX_Y;
-	flat_thread_idx = thread_idx_u + thread_idx_x*UNIVERSAL_WIDTH_Y;
+	flat_thread_idx = thread_idx_u + (thread_idx_x - get_global_offset(0))*UNIVERSAL_WIDTH_Y;
 
 	get_concrete_x(thread_idx_x, x);
 	get_concrete_u(thread_idx_u, u);

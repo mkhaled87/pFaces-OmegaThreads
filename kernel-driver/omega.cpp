@@ -194,7 +194,8 @@ namespace pFacesOmegaKernels{
 	}
 
 	/* a member function to construct the instruction list */
-	void pFacesOmega::create_instructions(std::vector<std::shared_ptr<pfacesInstruction>>& instrList, const cl::Device& targetDevice){
+	void pFacesOmega::create_instructions(std::vector<std::shared_ptr<pfacesInstruction>>& instrList, pfacesParallelProgram& parallelProgram){
+		const cl::Device& targetDevice = parallelProgram.getTargetDevices()[0];
 
 		/* an instruction to show a simple message from the CPU side */
 		std::shared_ptr<pfacesInstruction> instrMsg_start = std::make_shared<pfacesInstruction>();
@@ -202,13 +203,13 @@ namespace pFacesOmegaKernels{
 		instrList.push_back(instrMsg_start);
 
 		/* add instructions for the kernel function: discover_x_aps */
-		add_func_discover_x_aps(instrList, targetDevice);
+		add_func_discover_x_aps(instrList, parallelProgram);
 
 		/* add instructions for the kernel function: discover_u_aps */
-		add_func_discover_u_aps(instrList, targetDevice);
+		add_func_discover_u_aps(instrList, parallelProgram);
 
 		/* add instructions for the kernel function: construct_symmodel */
-		add_func_construct_symmodel(instrList, targetDevice);
+		add_func_construct_symmodel(instrList, parallelProgram);
 
 		/* add instructions for constructing the parity game */
 		add_func_construct_pgame(instrList, targetDevice);
@@ -263,14 +264,8 @@ namespace pFacesOmegaKernels{
 	void pFacesOmega::configureParallelProgram(pfacesParallelProgram& parallelProgram){
 
 		verbosity = parallelProgram.m_beVerboseLevel;
-		
-		/* check this is one device */
-		bool multiple_devices = parallelProgram.countTargetDevices() > 1;
-		if(multiple_devices)
-			throw std::runtime_error("This kernel does not currently supposed multiple device.");
 
 		const auto& thisMachine = parallelProgram.getMachine();
-		const auto& targetDevice = parallelProgram.getTargetDevices()[0];
 
 		/* init the ranges/offsets to be used */
 		ndKernelRange_X  = cl::NDRange(x_symbols, 1 ,1);
@@ -279,6 +274,7 @@ namespace pFacesOmegaKernels{
 		ndKernelOffset   = cl::NDRange(0,0,0);
 
 		/* allocate memory */
+		dataPool.clear();
 		memReport = allocateMemory(dataPool, thisMachine, parallelProgram.getTargetDevicesIndicies(), 1, false);
 		if(verbosity >= 3)
 			memReport.PrintReport();
@@ -286,9 +282,9 @@ namespace pFacesOmegaKernels{
 		// initialize the memory
 		init_memory();
 
-		/* the parallel program needs a alist of instructions */
+		/* the parallel program needs a list of instructions */
 		std::vector<std::shared_ptr<pfacesInstruction>> instrList;	
-		create_instructions(instrList, targetDevice);
+		create_instructions(instrList, parallelProgram);
 
 		/* add any extra defines */
 		std::string extra_defines_str = parallelProgram.m_spCfgReader->readConfigValueString("system.dynamics.code_defines");
@@ -315,8 +311,53 @@ namespace pFacesOmegaKernels{
 
 	/* provide a tune program */
 	void pFacesOmega::configureTuneParallelProgram(pfacesParallelProgram& tuneParallelProgram, size_t targetFunctionIdx) {
-		(void)tuneParallelProgram;
-		(void)targetFunctionIdx;
+		const auto& thisMachine = tuneParallelProgram.getMachine();
+		const auto& targetDevices = tuneParallelProgram.getTargetDevicesIndicies();
+		const cl::Device& dev = tuneParallelProgram.getTargetDevices()[0];
+
+		const cl::NDRange rangeX(x_symbols, 1, 1);
+		const cl::NDRange rangeU(u_symbols, 1, 1);
+		const cl::NDRange rangeXU(x_symbols, u_symbols, 1);
+		const cl::NDRange offset(0, 0, 0);
+
+		allocateMemory(tuneParallelProgram.m_dataPool, thisMachine, targetDevices, 1, true);
+
+		const std::string funcName = getKernelFunction(targetFunctionIdx).getName();
+		const size_t numArgs = getKernelFunction(targetFunctionIdx).countArguments();
+		cl::NDRange execRange = rangeXU;
+		if (funcName == discover_x_aps_func_name) {
+			execRange = rangeX;
+		} else if (funcName == discover_u_aps_func_name) {
+			execRange = rangeU;
+		}
+
+		auto writeAll = std::make_shared<pfacesDeviceWriteJob>(dev);
+		writeAll->setKernelFunctionIdx(0, getKernelFunction(0).countArguments());
+		tuneParallelProgram.addNetInstruction()->setAsWriteAllDeviceData(writeAll);
+
+		auto tuneJob = std::make_shared<pfacesDeviceExecuteJob>(dev);
+		tuneJob->setKernelFunctionIdx(static_cast<int>(targetFunctionIdx), numArgs);
+		tuneJob->addTask(std::make_shared<pfacesDeviceExecuteTask>(offset, execRange, cl::NullRange));
+		tuneParallelProgram.addNetInstruction()->setAsDeviceExecute(tuneJob);
+		tuneParallelProgram.addNetInstruction()->setAsBlockingSyncPoint();
+
+		std::string extra_defines_str = m_spCfg->readConfigValueString("system.dynamics.code_defines");
+		std::vector<std::string> extra_defines_list = pfacesUtils::strSplit(extra_defines_str, ";", false);
+		for (size_t i = 0; i < extra_defines_list.size(); i++) {
+			auto name_value = pfacesUtils::strSplit(extra_defines_list[i], "=", false);
+			std::string name = name_value[0];
+			std::string value = "";
+			if (name_value.size() == 2)
+				value = name_value[1];
+			tuneParallelProgram.m_compilerDefinesList.push_back(std::make_pair(name, value));
+		}
+
+		tuneParallelProgram.m_Universal_globalNDRange = rangeXU;
+		tuneParallelProgram.m_Universal_offsetNDRange = offset;
+		tuneParallelProgram.m_Process_globalNDRange = rangeXU;
+		tuneParallelProgram.m_Process_offsetNDRange = offset;
+		tuneParallelProgram.m_oclOptions += extra_inc_dir;
+		tuneParallelProgram.m_isInitialized = true;
 	}
 }
 

@@ -145,10 +145,13 @@ namespace pFacesOmegaKernels {
 	}
 
 	/* add the function to the instruction list */
-    void pFacesOmega::add_func_discover_x_aps(std::vector<std::shared_ptr<pfacesInstruction>>& instrList, const cl::Device& targetDevice){
+    void pFacesOmega::add_func_discover_x_aps(std::vector<std::shared_ptr<pfacesInstruction>>& instrList, pfacesParallelProgram& parallelProgram){
 
 		if(dont_discover_x_aps)
 			return;
+
+		const cl::Device& targetDevice = parallelProgram.getTargetDevices()[0];
+		const bool multiDev = parallelProgram.countTargetDevices() > 1;
 
 		// index of the function and number of its arguments in the kernel
 		size_t funcIdx = getKernelFunctionIndex(func_info_discover_x_aps.first);
@@ -161,39 +164,57 @@ namespace pFacesOmegaKernels {
 
 
 		/* write the memory buffers */
-		std::shared_ptr<pfacesInstruction> instr_writeArg0 = std::make_shared<pfacesInstruction>();
-		std::shared_ptr<pfacesInstruction> instr_writeArg1 = std::make_shared<pfacesInstruction>();
-		std::shared_ptr<pfacesInstruction> instr_writeArg2 = std::make_shared<pfacesInstruction>();
-		std::shared_ptr<pfacesInstruction> instr_writeArg3 = std::make_shared<pfacesInstruction>();
-		instr_writeArg0->setAsWriteDeviceBuffer(
-			std::make_shared<pfacesDeviceWriteJob>(targetDevice, funcIdx, numArgs, 0));
-		instr_writeArg1->setAsWriteDeviceBuffer(
-			std::make_shared<pfacesDeviceWriteJob>(targetDevice, funcIdx, numArgs, 1));
-		instr_writeArg2->setAsWriteDeviceBuffer(
-			std::make_shared<pfacesDeviceWriteJob>(targetDevice, funcIdx, numArgs, 2));
-		instr_writeArg3->setAsWriteDeviceBuffer(
-			std::make_shared<pfacesDeviceWriteJob>(targetDevice, funcIdx, numArgs, 3));
-		instrList.push_back(instr_writeArg0);
-		instrList.push_back(instr_writeArg1);
-		instrList.push_back(instr_writeArg2);
-		instrList.push_back(instr_writeArg3);
+		if (!parallelProgram.m_useHostMemory) {
+			for (size_t a = 0; a < 4; a++) {
+				auto instrWrite = std::make_shared<pfacesInstruction>();
+				instrWrite->setAsWriteDeviceBuffer(
+					std::make_shared<pfacesDeviceWriteJob>(targetDevice, funcIdx, numArgs, a));
+				instrList.push_back(instrWrite);
+			}
+			if (multiDev) {
+				auto syncW = std::make_shared<pfacesInstruction>();
+				syncW->setAsBlockingSyncPoint();
+				instrList.push_back(syncW);
+			}
+		}
 
-		/* an execute-instruction to launch parallel threads in the device */
-		auto null_range = cl::NullRange;
-		std::shared_ptr<pfacesDeviceExecuteTask> task = std::make_shared<pfacesDeviceExecuteTask>(ndKernelOffset, ndKernelRange_X, null_range);
-		std::shared_ptr<pfacesDeviceExecuteJob> job = std::make_shared<pfacesDeviceExecuteJob>(targetDevice);
-		job->addTask(task);
-		job->setKernelFunctionIdx(funcIdx, numArgs);		
-		std::shared_ptr<pfacesInstruction> devFunctionInstruction = std::make_shared<pfacesInstruction>();
-		devFunctionInstruction->setAsDeviceExecute(job);
-		instrList.push_back(devFunctionInstruction);
+		/* distribute across target devices using pfacesParallelAdvisor */
+		pfacesParallelAdvisor advisor(parallelProgram.getMachine(), parallelProgram.getTargetDevicesIndicies());
+		cl::NDRange rangeX = ndKernelRange_X;
+		cl::NDRange offsetX = ndKernelOffset;
+		auto perDevJobs = advisor.distributeJob(
+			*this, funcIdx, rangeX, offsetX,
+			parallelProgram.m_isFixedJobDistribution, parallelProgram.m_fixedJobDistribution,
+			true, false, false);
 
+		for (auto& job : perDevJobs) {
+			if (multiDev) {
+				const size_t xOff = job->getTasks()[0]->ndRangeOffset[0];
+				const size_t xCnt = job->getTasks()[0]->ndRangeGlobal[0];
+				job->setSubBufferBase(0, xOff * sizeof(cl_uint));
+				job->setSubBufferSize(0, xCnt * sizeof(cl_uint));
+			}
+			auto devFunctionInstruction = std::make_shared<pfacesInstruction>();
+			devFunctionInstruction->setAsDeviceExecute(job);
+			instrList.push_back(devFunctionInstruction);
+		}
+
+		if (multiDev) {
+			auto syncExec = std::make_shared<pfacesInstruction>();
+			syncExec->setAsBlockingSyncPoint();
+			instrList.push_back(syncExec);
+		}
 
 		/* read the result memory buffer */
 		std::shared_ptr<pfacesInstruction> instr_readArg0 = std::make_shared<pfacesInstruction>();
 		instr_readArg0->setAsReadDeviceBuffer(
 			std::make_shared<pfacesDeviceReadJob>(targetDevice, funcIdx, numArgs, 0));
 		instrList.push_back(instr_readArg0);
+		if (multiDev) {
+			auto syncRead = std::make_shared<pfacesInstruction>();
+			syncRead->setAsBlockingSyncPoint();
+			instrList.push_back(syncRead);
+		}
 
 #ifdef TEST_FUNCTION
 		/* a sync point */
