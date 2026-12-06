@@ -31,9 +31,9 @@ jobs:
             opencl-headers ocl-icd-opencl-dev pocl-opencl-icd clinfo \
             python3 python3-numpy python3-scipy python3-matplotlib
 
-      - name: Download and Install pFaces v1.5
+      - name: Download and Install pFaces v1.5.2
         run: |
-          curl -sL https://github.com/parallall/pFaces/releases/download/v1.5.0/pFaces-1.5-Ubuntu22.04.5LTS-x86_64.zip -o pfaces.zip
+          curl -fsSL "https://github.com/parallall/pFaces/releases/download/v1.5.2/pFaces-1.5-Linux-$(uname -m).zip" -o pfaces.zip
           sudo mkdir -p /opt/pfaces
           sudo unzip -q pfaces.zip -d /opt/pfaces
           cd /opt/pfaces
