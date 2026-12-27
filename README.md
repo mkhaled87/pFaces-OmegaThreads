@@ -18,10 +18,10 @@ Design requirements are usually given in a formal language (e.g., [linear tempor
     The vehicle is supposed to infinitely-often <BR />visit the two targets (target1) and (target2) while not crashing in (avoids). <BR /><BR />
 </p>
 
-In a brief, **OmegaThreads** uses [OWL library](https://owl.model.in.tum.de) to construct a deterministic [ω-Automaton](https://en.wikipedia.org/wiki/Ω-automaton) with a parity acceptance condition representing the input LTL specifications.
+In brief, **OmegaThreads** uses its built-in C++17 LTL engine (`omega_ltl`) to compile the input LTL specification into a minimal symbolic deterministic [ω-Automaton](https://en.wikipedia.org/wiki/Ω-automaton) with a parity acceptance condition (DPA), encoded as compact decision trees for direct GPU/OpenCL evaluation.
 The given model (e.g., a system of differential equations) of the dynamical system is used to construct a [symbolic model](https://www.hyconsys.com/research.html) that abstracts the model.
-**OmegaThreads** then builds a [parity game](https://en.wikipedia.org/wiki/Parity_game) (the model is a player and the controller is a player) using the symbolic model and the specification's Automaton.
-Finally, **OmegaThreads** solving the game playing at the controller side using the strategy iteration solver from [Strix](https://strix.model.in.tum.de).
+**OmegaThreads** then constructs the [parity game](https://en.wikipedia.org/wiki/Parity_game) (the model is a player and the controller is a player) in parallel on OpenCL devices using the symbolic model and the specification's DPA decision trees.
+Finally, **OmegaThreads** solves the parity game in parallel on OpenCL devices via strategy iteration.
 Winning the game results in a closed-loop controller that is guaranteed to enforce the given specification on the dynamical system.
 **OmegaThreads** generates the synthesized controller as a [Mealy machine](https://en.wikipedia.org/wiki/Mealy_machine).
 
@@ -217,23 +217,7 @@ Then, navigate to the created repo folder:
 $ cd pFaces-OmegaThreads
 ```
 
-Now, we build the OWL library. It is used to construct a parity Automaton from the input LTL specifications. If you are using Linux or MacOs, we automated the installation of OWL using the a script. On MacOS/Linux, run the following command to install OWL and its requirements (mainly GraalVM 20.1):
-``` bash
-$ cd ./kernel-driver/lib/ltl2dpa/
-$ sh install-owl.sh
-$ cd ../../../
-```
-On Windows, this should be changed to run the BAT file instead:
-``` bash
-$ cd .\kernel-driver\lib\ltl2dpa
-$ .\install-owl.bat
-$ cd ..\..\..
-```
-
-If you are using Windows, you will have to manually install OWL. Please refer to the installation [guide of OWL](https://gitlab.lrz.de/i7/owl/blob/master/README.md) for help. Once built and generated a static library (a .lib a), use it in the link settings in Visual Studio. You will also need to point to the include directories of OWL in the include settings of Visual Studio. Once we test **OmegaThreads** on Windows, we will update this section with details on the installation of OWL or we will create an installation BATCH for it.
-
-
-Finally, build OmegaThreads by running the build script ('build.sh' for MacOS/Linux, or 'build.bat' for Windows).
+Finally, build OmegaThreads (including the built-in `omega_ltl` engine) by running the build script (`build.sh` for MacOS/Linux, or `build.bat` for Windows). No external LTL-to-DPA toolchain installation is required.
 
 
 ### **Running an example**
@@ -357,7 +341,7 @@ void model_post(concrete_t* post_x_lb, concrete_t* post_x_ub,  const concrete_t*
 
 ## **Verified Reactive LTL Synthesis Benchmarks**
 
-OmegaThreads includes a comprehensive suite of verified reactive synthesis benchmarks demonstrating continuous dynamics abstraction, LTL-to-DPA compilation via Owl, parity game arena construction, winning strategy synthesis via McNaughton/Zielonka algorithms, and closed-loop verification of the resulting Mealy machine controllers.
+OmegaThreads includes a comprehensive suite of verified reactive synthesis benchmarks demonstrating continuous dynamics abstraction, native LTL-to-DPA compilation via `omega_ltl`, OpenCL parity game arena construction and parallel strategy iteration, and closed-loop verification of the resulting Mealy machine controllers.
 
 All benchmarks feature standalone, headless closed-loop verification scripts (`verify_closedloop.py`) that simulate the continuous/discrete system, assert formal LTL properties (safety, liveness, recurrence, invariance, and periodic lasso detection), and render publication-quality visual plots.
 
@@ -376,7 +360,7 @@ All benchmarks feature standalone, headless closed-loop verification scripts (`v
   - $\text{obstacles} = [1.5, 5.5] \times [1.3, 3.7] \times [-3.65, 3.65]$
   - $\text{lowspeed} = [-1.7, 1.7] \times [-0.9, 0.9]$
 * **Synthesis & Verification Details**:
-  - Owl translates the specification into a 3-state DPA.
+  - `omega_ltl` translates the specification into a 3-state DPA.
   - Constructs a parity game arena with **1,132,057 model nodes** and **7,824,529 model edges**.
   - Synthesizes a Mealy controller (`vehicle.mdf`) with internal automaton modes in ~65 seconds.
   - Automated closed-loop simulation verifies infinite recurrence between Target 1 and Target 2, complete obstacle avoidance, and strict compliance with low-speed control bounds.
@@ -427,7 +411,7 @@ All benchmarks feature standalone, headless closed-loop verification scripts (`v
 * **Directory**: [`examples/robot2d_dpa`](examples/robot2d_dpa)
 * **Discrete Dynamics**: 2D discrete grid robot moving in 4 cardinal directions ($4 \times 4$ quantized grid, $x_0 = [0.5, 1.5]$):
   $$x_{k+1} = x_k + \Delta(u_k), \quad u_k \in \{0: \text{left}, 1: \text{up}, 2: \text{right}, 3: \text{down}\}$$
-* **Specification**: Direct input of a Deterministic Parity Automaton file (`robot.pa`), bypassing runtime Owl compilation:
+* **Specification**: Direct input of a Deterministic Parity Automaton file (`robot.pa`), bypassing runtime LTL-to-DPA compilation:
   $$\mathbf{FG}(\text{target}) \land \mathbf{G}(\neg \text{obstacles})$$
   - $\text{target} = [3.0, 4.0] \times [0.0, 2.0]$
   - $\text{obstacles} = [1.0, 3.0] \times [0.0, 1.0] \cup [1.0, 2.0] \times [1.0, 3.0]$
@@ -455,7 +439,7 @@ All benchmarks feature standalone, headless closed-loop verification scripts (`v
 * **LTL Specification**:
   $$\mathbf{G}(\neg \text{obstacles}) \land \mathbf{GF}(\text{pickup1}) \land \mathbf{GF}(\text{pickup2}) \land \mathbf{G}(\text{pickup1} \to ((\neg \text{charger} \land \neg \text{pickup2} \land \neg \text{delivery2}) \mathbin{\mathbf{U}} \text{delivery1})) \land \mathbf{G}(\text{pickup2} \to ((\neg \text{charger} \land \neg \text{pickup1} \land \neg \text{delivery1}) \mathbin{\mathbf{U}} \text{delivery2})) \land \mathbf{G}(\text{lowbattery} \to (\text{charger} \mathbin{\mathbf{U}} \text{fullbattery}))$$
 * **Synthesis & Verification Details**:
-  - Owl compiles the complex multi-goal sequential specification into a 10-state DPA.
+  - `omega_ltl` compiles the complex multi-goal sequential specification into a minimal DPA.
   - Parity game with 252,316 nodes solved in 2.5 seconds.
   - Closed-loop verification verifies full multi-mission patrol cycles (Mission 1: Pickup 1 $\to$ Delivery 1; Mission 2: Pickup 2 $\to$ Delivery 2), autonomous recharging without battery depletion, and converges into a **122-step periodic limit cycle**.
 * **Run Commands**:
@@ -481,7 +465,7 @@ All benchmarks feature standalone, headless closed-loop verification scripts (`v
   - $\text{target} = [3.0, 4.0] \times [0.0, 2.0]$
   - $\text{obstacles} = [1.0, 3.0] \times [0.0, 1.0] \cup [1.0, 2.0] \times [1.0, 3.0]$
 * **Synthesis & Verification Details**:
-  - Owl compiles formula to 2-state DPA; solves 53-node parity game in <0.5s.
+  - `omega_ltl` compiles the formula into a 2-state DPA and solves the 53-node parity game in <0.5s.
   - Synthesizes Mealy machine (`robot.mdf`) and symbolic model dump (`robot.symmodel`).
   - Closed-loop verification confirms target reachability, obstacle avoidance, and target invariance.
 * **Run Commands**:
@@ -504,8 +488,8 @@ All benchmarks feature standalone, headless closed-loop verification scripts (`v
 - [x] Code-generation: ROS nodes in Python representing the controllers.
 - [ ] Code-generation: C/C++ and VHDL/Verilog code generators for the Mealy machines.
 - [ ] Activate and test the support for LTL-f.
-- [ ] An OpenCL-based version of the parity game constructor.
-- [ ] Re-Parallelize the game solver in OpenCL.
+- [x] An OpenCL-based version of the parity game constructor.
+- [x] Re-Parallelize the game solver in OpenCL.
 - [x] More examples: DeepRacer.
 - [x] A guide for the Docker image in the README.
 - [ ] Documentation.

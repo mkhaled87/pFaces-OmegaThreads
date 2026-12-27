@@ -485,15 +485,14 @@ namespace pFacesOmegaKernels {
 			return;
 		}
 
-		// Extract DPA metadata & deduplicated initial states
+		// Extract DPA metadata & compact symbolic decision tree
 		const TotalDPA& dpa = pSymSpec->dpa;
+		const auto& dtree = dpa.getDecisionTree();
 		pgame_n_q = static_cast<uint32_t>(dpa.getStatesCount());
 		pgame_n_letters = static_cast<uint32_t>(dpa.getLettersCount());
 		pgame_parity = (pSymSpec->dpa.getParity() == strix_aut::Parity::ODD) ? 1 : 0;
 		pgame_n_colors_orig = static_cast<uint32_t>(pSymSpec->dpa.getMaxColor()) + 1u;
 
-		const auto& flat_succ      = dpa.getFlatSucc();
-		const auto& flat_color     = dpa.getFlatColor();
 		const auto& flat_is_top    = dpa.getFlatIsTop();
 		const auto& flat_is_bottom = dpa.getFlatIsBottom();
 
@@ -511,10 +510,11 @@ namespace pFacesOmegaKernels {
 			}
 		}
 
-		const size_t n_init_alloc = std::max<size_t>(1, pgame_unique_init.size());
-		const size_t n_dpa_edges  = std::max<size_t>(1, flat_succ.size());
-		const size_t n_dpa_states = std::max<size_t>(1, flat_is_top.size());
-		const size_t scan_l2_len  = 4 * pgame_scan_wg + 4;
+		const size_t n_init_alloc   = std::max<size_t>(1, pgame_unique_init.size());
+		const size_t n_dpa_states   = std::max<size_t>(1, flat_is_top.size());
+		const size_t n_tree_nodes3  = std::max<size_t>(3, dtree.node_var.size() * 3);
+		const size_t n_tree_leaves  = std::max<size_t>(1, dtree.leaf_succ.size());
+		const size_t scan_l2_len    = 4 * pgame_scan_wg + 4;
 
 		// Register pFaces kernel functions for parity game construction
 		// Dynamic buffers have baseTypeMultiple = 0 (allocated at runtime via resizePoolBuffer + UPDATE_KERNEL_FUNC_ARG)
@@ -534,19 +534,21 @@ namespace pFacesOmegaKernels {
 				std::make_tuple("pg_counts",   sizeof(cl_uint), 4)
 			}},
 			{ fn_pg_bfs_sys, {
-				std::make_tuple("pg_cfg",        sizeof(cl_uint),  0),
-				std::make_tuple("sys_front_a",   sizeof(cl_uint),  0),
-				std::make_tuple("sys_front_b",   sizeof(cl_uint),  0),
-				std::make_tuple("sys_node_qx",   sizeof(cl_uint),  0),
-				std::make_tuple("x_aps_bags",    sizeof(cl_uint),  0),
-				std::make_tuple("u_aps_bags",    sizeof(cl_uint),  0),
-				std::make_tuple("dpa_succ",      sizeof(cl_uint),  n_dpa_edges),
-				std::make_tuple("dpa_is_top",    sizeof(cl_uchar), n_dpa_states),
-				std::make_tuple("dpa_is_bottom", sizeof(cl_uchar), n_dpa_states),
-				std::make_tuple("env_id_map",    sizeof(cl_uint),  0),
-				std::make_tuple("env_node_qxu",  sizeof(cl_ulong), 0),
-				std::make_tuple("env_front",     sizeof(cl_uint),  0),
-				std::make_tuple("pg_counts",     sizeof(cl_uint),  0)
+				std::make_tuple("pg_cfg",         sizeof(cl_uint),  0),
+				std::make_tuple("sys_front_a",    sizeof(cl_uint),  0),
+				std::make_tuple("sys_front_b",    sizeof(cl_uint),  0),
+				std::make_tuple("sys_node_qx",    sizeof(cl_uint),  0),
+				std::make_tuple("x_aps_bags",     sizeof(cl_uint),  0),
+				std::make_tuple("u_aps_bags",     sizeof(cl_uint),  0),
+				std::make_tuple("dpa_tree_roots", sizeof(cl_int),   n_dpa_states),
+				std::make_tuple("dpa_tree_nodes", sizeof(cl_int),   n_tree_nodes3),
+				std::make_tuple("dpa_leaf_succ",  sizeof(cl_uint),  n_tree_leaves),
+				std::make_tuple("dpa_is_top",     sizeof(cl_uchar), n_dpa_states),
+				std::make_tuple("dpa_is_bottom",  sizeof(cl_uchar), n_dpa_states),
+				std::make_tuple("env_id_map",     sizeof(cl_uint),  0),
+				std::make_tuple("env_node_qxu",   sizeof(cl_ulong), 0),
+				std::make_tuple("env_front",      sizeof(cl_uint),  0),
+				std::make_tuple("pg_counts",      sizeof(cl_uint),  0)
 			}},
 			{ fn_pg_bfs_env, {
 				std::make_tuple("pg_cfg",        sizeof(cl_uint),       0),
@@ -563,13 +565,15 @@ namespace pFacesOmegaKernels {
 				std::make_tuple("pg_counts",     sizeof(cl_uint),       0)
 			}},
 			{ fn_pg_count_sys_deg, {
-				std::make_tuple("pg_cfg",        sizeof(cl_uint),  0),
-				std::make_tuple("sys_node_qx",   sizeof(cl_uint),  0),
-				std::make_tuple("x_aps_bags",    sizeof(cl_uint),  0),
-				std::make_tuple("u_aps_bags",    sizeof(cl_uint),  0),
-				std::make_tuple("dpa_succ",      sizeof(cl_uint),  0),
-				std::make_tuple("dpa_is_bottom", sizeof(cl_uchar), 0),
-				std::make_tuple("sys_deg",       sizeof(cl_uint),  0)
+				std::make_tuple("pg_cfg",         sizeof(cl_uint),  0),
+				std::make_tuple("sys_node_qx",    sizeof(cl_uint),  0),
+				std::make_tuple("x_aps_bags",     sizeof(cl_uint),  0),
+				std::make_tuple("u_aps_bags",     sizeof(cl_uint),  0),
+				std::make_tuple("dpa_tree_roots", sizeof(cl_int),   0),
+				std::make_tuple("dpa_tree_nodes", sizeof(cl_int),   0),
+				std::make_tuple("dpa_leaf_succ",  sizeof(cl_uint),  0),
+				std::make_tuple("dpa_is_bottom",  sizeof(cl_uchar), 0),
+				std::make_tuple("sys_deg",        sizeof(cl_uint),  0)
 			}},
 			{ fn_pg_scan_l0, {
 				std::make_tuple("pg_cfg",          sizeof(cl_uint), 0),
@@ -601,8 +605,10 @@ namespace pFacesOmegaKernels {
 				std::make_tuple("sys_succs_begin", sizeof(cl_uint),  0),
 				std::make_tuple("x_aps_bags",      sizeof(cl_uint),  0),
 				std::make_tuple("u_aps_bags",      sizeof(cl_uint),  0),
-				std::make_tuple("dpa_succ",        sizeof(cl_uint),  0),
-				std::make_tuple("dpa_color",       sizeof(cl_uint),  n_dpa_edges),
+				std::make_tuple("dpa_tree_roots",  sizeof(cl_int),   0),
+				std::make_tuple("dpa_tree_nodes",  sizeof(cl_int),   0),
+				std::make_tuple("dpa_leaf_succ",   sizeof(cl_uint),  0),
+				std::make_tuple("dpa_leaf_color",  sizeof(cl_uint),  n_tree_leaves),
 				std::make_tuple("dpa_is_top",      sizeof(cl_uchar), 0),
 				std::make_tuple("dpa_is_bottom",   sizeof(cl_uchar), 0),
 				std::make_tuple("env_id_map",      sizeof(cl_uint),  0),
@@ -627,8 +633,7 @@ namespace pFacesOmegaKernels {
 
 	void pFacesOmega::init_mem_construct_pgame() {
 		const TotalDPA& dpa = pSymSpec->dpa;
-		const auto& flat_succ      = dpa.getFlatSucc();
-		const auto& flat_color     = dpa.getFlatColor();
+		const auto& dtree = dpa.getDecisionTree();
 		const auto& flat_is_top    = dpa.getFlatIsTop();
 		const auto& flat_is_bottom = dpa.getFlatIsBottom();
 
@@ -643,14 +648,29 @@ namespace pFacesOmegaKernels {
 			}
 		}
 
-		// Flat DPA tables
-		if (!flat_succ.empty()) {
-			std::memcpy(dataPool[getBufferIndex(fn_pg_bfs_sys, "dpa_succ", memReport)].first,
-			            flat_succ.data(), flat_succ.size() * sizeof(uint32_t));
+		// Compact symbolic DPA decision tree buffers
+		if (!dtree.state_roots.empty()) {
+			std::memcpy(dataPool[getBufferIndex(fn_pg_bfs_sys, "dpa_tree_roots", memReport)].first,
+			            dtree.state_roots.data(), dtree.state_roots.size() * sizeof(int32_t));
 		}
-		if (!flat_color.empty()) {
-			std::memcpy(dataPool[getBufferIndex(fn_pg_fill_sys_csr, "dpa_color", memReport)].first,
-			            flat_color.data(), flat_color.size() * sizeof(uint32_t));
+		{
+			int32_t* pn = reinterpret_cast<int32_t*>(
+				dataPool[getBufferIndex(fn_pg_bfs_sys, "dpa_tree_nodes", memReport)].first);
+			if (dtree.node_var.empty()) {
+				pn[0] = 0; pn[1] = -1; pn[2] = -1;
+			} else {
+				for (size_t i = 0; i < dtree.node_var.size(); ++i) {
+					pn[i * 3 + 0] = dtree.node_var[i];
+					pn[i * 3 + 1] = dtree.node_lo[i];
+					pn[i * 3 + 2] = dtree.node_hi[i];
+				}
+			}
+		}
+		if (!dtree.leaf_succ.empty()) {
+			std::memcpy(dataPool[getBufferIndex(fn_pg_bfs_sys, "dpa_leaf_succ", memReport)].first,
+			            dtree.leaf_succ.data(), dtree.leaf_succ.size() * sizeof(uint32_t));
+			std::memcpy(dataPool[getBufferIndex(fn_pg_fill_sys_csr, "dpa_leaf_color", memReport)].first,
+			            dtree.leaf_color.data(), dtree.leaf_color.size() * sizeof(uint32_t));
 		}
 		if (!flat_is_top.empty()) {
 			std::memcpy(dataPool[getBufferIndex(fn_pg_bfs_sys, "dpa_is_top", memReport)].first,
@@ -750,10 +770,12 @@ namespace pFacesOmegaKernels {
 		addWriteBuf(instrList, dev, *this, fn_pg_init_root, "pg_counts");
 		if (!parallelProgram.m_useHostMemory) {
 			addWriteBuf(instrList, dev, *this, fn_pg_init_root,    "init_states");
-			addWriteBuf(instrList, dev, *this, fn_pg_bfs_sys,      "dpa_succ");
+			addWriteBuf(instrList, dev, *this, fn_pg_bfs_sys,      "dpa_tree_roots");
+			addWriteBuf(instrList, dev, *this, fn_pg_bfs_sys,      "dpa_tree_nodes");
+			addWriteBuf(instrList, dev, *this, fn_pg_bfs_sys,      "dpa_leaf_succ");
 			addWriteBuf(instrList, dev, *this, fn_pg_bfs_sys,      "dpa_is_top");
 			addWriteBuf(instrList, dev, *this, fn_pg_bfs_sys,      "dpa_is_bottom");
-			addWriteBuf(instrList, dev, *this, fn_pg_fill_sys_csr, "dpa_color");
+			addWriteBuf(instrList, dev, *this, fn_pg_fill_sys_csr, "dpa_leaf_color");
 			addWriteBuf(instrList, dev, *this, fn_pg_bfs_env,      "pg_grid_real");
 			addWriteBuf(instrList, dev, *this, fn_pg_bfs_env,      "pg_grid_int");
 		}

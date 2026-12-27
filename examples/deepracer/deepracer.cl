@@ -22,7 +22,7 @@ inline concrete_t map_steering(const concrete_t angle_in){
     concrete_t x = angle_in;
     return p1*x*x*x + p2*x*x + p3*x + p4;
 }
-inline concrete_t map_speed(const symbolic_t speed_in){
+inline concrete_t map_speed(const int speed_in){
 	switch(speed_in) {
 		case  6: return  0.70f;
 		case  5: return  0.65f;
@@ -114,7 +114,7 @@ void post_dynamics(concrete_t* xx, const concrete_t* x, const concrete_t* u);
 void post_dynamics(concrete_t* xx, const concrete_t* x, const concrete_t* u) {
 	
 	concrete_t u_steer = map_steering(u[0]);
-	concrete_t u_speed = map_speed(u[1]);
+	concrete_t u_speed = map_speed((int)round(u[1]));
 	concrete_t L = 0.165f;
 	concrete_t a,b;
 	get_v_params(u_speed, &a, &b);

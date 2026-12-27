@@ -145,6 +145,22 @@ __kernel void pgame_init_root(
     }
 }
 
+/* Helper: evaluate compact symbolic DPA decision tree (scales to 32 APs, zero 2^|AP| table!) */
+inline uint pgame_eval_dpa_leaf(
+    const uint q,
+    const uint letter,
+    __global const int* dpa_tree_roots,
+    __global const int* dpa_tree_nodes
+) {
+    int cur = dpa_tree_roots[q];
+    while (cur >= 0) {
+        const int base = cur * 3;
+        const uint v = (uint)dpa_tree_nodes[base];
+        cur = ((letter >> v) & 1u) ? dpa_tree_nodes[base + 2] : dpa_tree_nodes[base + 1];
+    }
+    return (uint)(-1 - cur);
+}
+
 /* Kernel: Expand current SYS frontier in parallel over (cur_sys_frontier x U) */
 __kernel void pgame_bfs_expand_sys(
     __global const uint* pg_cfg,
@@ -153,7 +169,9 @@ __kernel void pgame_bfs_expand_sys(
     __global const uint* sys_node_qx,
     __global const uint* x_aps_bags,
     __global const uint* u_aps_bags,
-    __global const uint* dpa_succ,
+    __global const int* dpa_tree_roots,
+    __global const int* dpa_tree_nodes,
+    __global const uint* dpa_leaf_succ,
     __global const uchar* dpa_is_top,
     __global const uchar* dpa_is_bottom,
     __global uint* env_id_map,
@@ -173,7 +191,6 @@ __kernel void pgame_bfs_expand_sys(
     const uint has_x_aps   = pg_cfg[PG_CFG_HAS_X_APS];
     const uint has_u_aps   = pg_cfg[PG_CFG_HAS_U_APS];
     const uint n_state_aps = pg_cfg[PG_CFG_N_STATE_APS];
-    const uint n_letters   = pg_cfg[PG_CFG_N_LETTERS];
 
     const uint f_idx = (uint)(gid / (ulong)n_u);
     const uint u     = (uint)(gid - (ulong)f_idx * (ulong)n_u);
@@ -185,7 +202,8 @@ __kernel void pgame_bfs_expand_sys(
     const uint lx     = (x < n_x && has_x_aps != 0u) ? x_aps_bags[x] : 0u;
     const uint lu     = (has_u_aps != 0u) ? u_aps_bags[u] : 0u;
     const uint letter = lx | (lu << n_state_aps);
-    const uint q_next = dpa_succ[q * n_letters + letter];
+    const uint leaf   = pgame_eval_dpa_leaf(q, letter, dpa_tree_roots, dpa_tree_nodes);
+    const uint q_next = dpa_leaf_succ[leaf];
 
     if (dpa_is_bottom[q_next] != 0 || dpa_is_top[q_next] != 0) {
         return;
@@ -292,7 +310,9 @@ __kernel void pgame_count_sys_deg(
     __global const uint* sys_node_qx,
     __global const uint* x_aps_bags,
     __global const uint* u_aps_bags,
-    __global const uint* dpa_succ,
+    __global const int* dpa_tree_roots,
+    __global const int* dpa_tree_nodes,
+    __global const uint* dpa_leaf_succ,
     __global const uchar* dpa_is_bottom,
     __global uint* sys_deg
 ) {
@@ -306,18 +326,17 @@ __kernel void pgame_count_sys_deg(
     const uint has_x_aps   = pg_cfg[PG_CFG_HAS_X_APS];
     const uint has_u_aps   = pg_cfg[PG_CFG_HAS_U_APS];
     const uint n_state_aps = pg_cfg[PG_CFG_N_STATE_APS];
-    const uint n_letters   = pg_cfg[PG_CFG_N_LETTERS];
 
     const uint qx = sys_node_qx[sid];
     const uint q  = qx / n_x_ext;
     const uint x  = qx - q * n_x_ext;
     const uint lx = (x < n_x && has_x_aps != 0u) ? x_aps_bags[x] : 0u;
-    const uint q_base = q * n_letters;
 
     uint deg = 0u;
     for (uint u = 0u; u < n_u; ++u) {
         const uint lu = (has_u_aps != 0u) ? u_aps_bags[u] : 0u;
-        const uint q_next = dpa_succ[q_base + (lx | (lu << n_state_aps))];
+        const uint leaf = pgame_eval_dpa_leaf(q, lx | (lu << n_state_aps), dpa_tree_roots, dpa_tree_nodes);
+        const uint q_next = dpa_leaf_succ[leaf];
         if (dpa_is_bottom[q_next] == 0) {
             deg++;
         }
@@ -501,8 +520,10 @@ __kernel void pgame_fill_sys_csr(
     __global const uint* sys_succs_begin,
     __global const uint* x_aps_bags,
     __global const uint* u_aps_bags,
-    __global const uint* dpa_succ,
-    __global const uint* dpa_color,
+    __global const int* dpa_tree_roots,
+    __global const int* dpa_tree_nodes,
+    __global const uint* dpa_leaf_succ,
+    __global const uint* dpa_leaf_color,
     __global const uchar* dpa_is_top,
     __global const uchar* dpa_is_bottom,
     __global const uint* env_id_map,
@@ -520,19 +541,17 @@ __kernel void pgame_fill_sys_csr(
     const uint has_x_aps   = pg_cfg[PG_CFG_HAS_X_APS];
     const uint has_u_aps   = pg_cfg[PG_CFG_HAS_U_APS];
     const uint n_state_aps = pg_cfg[PG_CFG_N_STATE_APS];
-    const uint n_letters   = pg_cfg[PG_CFG_N_LETTERS];
 
     const uint qx = sys_node_qx[sid];
     const uint q  = qx / n_x_ext;
     const uint x  = qx - q * n_x_ext;
     const uint lx = (x < n_x && has_x_aps != 0u) ? x_aps_bags[x] : 0u;
-    const uint q_base = q * n_letters;
 
     uint pos = sys_succs_begin[sid];
     for (uint u = 0u; u < n_u; ++u) {
         const uint lu = (has_u_aps != 0u) ? u_aps_bags[u] : 0u;
-        const uint edge_idx = q_base + (lx | (lu << n_state_aps));
-        const uint q_next = dpa_succ[edge_idx];
+        const uint leaf = pgame_eval_dpa_leaf(q, lx | (lu << n_state_aps), dpa_tree_roots, dpa_tree_nodes);
+        const uint q_next = dpa_leaf_succ[leaf];
         if (dpa_is_bottom[q_next] != 0) {
             continue;
         }
@@ -542,7 +561,7 @@ __kernel void pgame_fill_sys_csr(
             succ = env_id_map[qxu];
         }
         sys_succs_node[pos]  = succ;
-        sys_succs_color[pos] = dpa_color[edge_idx];
+        sys_succs_color[pos] = dpa_leaf_color[leaf];
         sys_output_u[pos]    = u;
         pos++;
     }

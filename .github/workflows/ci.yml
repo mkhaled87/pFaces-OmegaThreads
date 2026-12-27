@@ -48,8 +48,10 @@ jobs:
           pfaces -h
           pfaces -CG -l
 
-      - name: Build Driver & Owl Library
+      - name: Build Driver & Clean-Room omega_ltl
         run: sh ./build.sh
 
-      - name: Run Tests
-        run: sh ./test.sh
+      - name: Run Unit & E2E Tests
+        run: |
+          ./build/test_omega_ltl
+          sh ./test.sh

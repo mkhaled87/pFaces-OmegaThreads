@@ -4,7 +4,7 @@ Automated Headless Closed-Loop Verification for 2D Robot with Direct DPA Specifi
 
 Specification (from robot.pa):
   FG(target) & G(!(obstacles))
-  Direct Deterministic Parity Automaton (.pa) specification input (bypassing Owl).
+  Direct Deterministic Parity Automaton (.pa) specification input (bypassing LTL-to-DPA compilation).
 
 Validates that synthesized controller satisfies LTL specifications in closed loop:
   - Reaches target within maximum number of steps

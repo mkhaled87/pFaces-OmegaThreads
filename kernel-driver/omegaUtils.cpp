@@ -183,7 +183,7 @@ namespace pFacesOmegaKernels{
     }
 
 
-    // override istream to use if fot reading an OWL enum type for statuses from files
+    // override istream for reading atomic_proposition_status_t enum values from files
     std::istream& operator >> (std::istream& i, atomic_proposition_status_t& status){
         int value;
         i >> value;

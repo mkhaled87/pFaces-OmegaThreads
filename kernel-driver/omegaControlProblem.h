@@ -15,7 +15,7 @@
 #include <map>
 
 #include <pfaces-sdk.h>
-#include <Ltl2Dpa.h>
+#include <omega_ltl/OmegaAutTypes.h>
 #include "omegaDpa.h"
 
 namespace pFacesOmegaKernels{

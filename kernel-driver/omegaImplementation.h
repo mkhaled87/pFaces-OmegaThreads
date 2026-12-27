@@ -13,7 +13,7 @@
 #include <iomanip>
 #include <sstream>
 
-#include <Ltl2Dpa.h>
+#include <omega_ltl/OmegaAutTypes.h>
 #include <pfaces-sdk.h>
 
 #include "omegaParityGames.h"

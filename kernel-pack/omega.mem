@@ -193,7 +193,13 @@ pgame_bfs_expand_sys {
 		MemConfig      = "omega_res_ro_global";
 		residentArgRef = "discover_u_aps.u_aps_bags";
 	}
-	dpa_succ {
+	dpa_tree_roots {
+		MemConfig = "omega_ro_global";
+	}
+	dpa_tree_nodes {
+		MemConfig = "omega_ro_global";
+	}
+	dpa_leaf_succ {
 		MemConfig = "omega_ro_global";
 	}
 	dpa_is_top {
@@ -284,9 +290,17 @@ pgame_count_sys_deg {
 		MemConfig      = "omega_res_ro_global";
 		residentArgRef = "discover_u_aps.u_aps_bags";
 	}
-	dpa_succ {
+	dpa_tree_roots {
 		MemConfig      = "omega_res_ro_global";
-		residentArgRef = "pgame_bfs_expand_sys.dpa_succ";
+		residentArgRef = "pgame_bfs_expand_sys.dpa_tree_roots";
+	}
+	dpa_tree_nodes {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_bfs_expand_sys.dpa_tree_nodes";
+	}
+	dpa_leaf_succ {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_bfs_expand_sys.dpa_leaf_succ";
 	}
 	dpa_is_bottom {
 		MemConfig      = "omega_res_ro_global";
@@ -390,11 +404,19 @@ pgame_fill_sys_csr {
 		MemConfig      = "omega_res_ro_global";
 		residentArgRef = "discover_u_aps.u_aps_bags";
 	}
-	dpa_succ {
+	dpa_tree_roots {
 		MemConfig      = "omega_res_ro_global";
-		residentArgRef = "pgame_bfs_expand_sys.dpa_succ";
+		residentArgRef = "pgame_bfs_expand_sys.dpa_tree_roots";
 	}
-	dpa_color {
+	dpa_tree_nodes {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_bfs_expand_sys.dpa_tree_nodes";
+	}
+	dpa_leaf_succ {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_bfs_expand_sys.dpa_leaf_succ";
+	}
+	dpa_leaf_color {
 		MemConfig = "omega_ro_global";
 	}
 	dpa_is_top {

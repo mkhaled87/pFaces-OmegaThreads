@@ -42,7 +42,7 @@ ENV PATH="/opt/pfaces/bin:${PATH}"
 WORKDIR /opt/pFaces-OmegaThreads
 COPY . /opt/pFaces-OmegaThreads
 
-# Build kernel driver + Owl library and run tests
-RUN sh ./build.sh && sh ./test.sh
+# Build kernel driver (built-in omega_ltl) and run tests
+RUN sh ./build.sh && ./build/test_omega_ltl && sh ./test.sh
 
 CMD ["sh", "./test.sh"]
