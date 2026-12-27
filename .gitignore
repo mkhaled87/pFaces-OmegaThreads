@@ -20,6 +20,7 @@ interface/python/__pycache__/*.*
 **/*.raw
 **/*.mdf
 **/*.symmodel
+**/*.dpa
 
 # VS and VSCode
 .vs/

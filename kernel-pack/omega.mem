@@ -2,65 +2,782 @@
 # File: omega.mem
 # Date: 01.08.2020
 # Athr: M. Khaled
-# Desc: This file describes the memory buffers needed by the kernel.
+# Desc: Memory specification for all OmegaThreads OpenCL kernel functions
+#       managed by pFaces (AP discovery, symbolic model, GPU parity game
+#       construction, and GPU strategy iteration solver).
 #-----------------------------------------------------------------------
 
-# function 0: discover_x_aps
-discover_x_aps { 
+# Reusable buffer presets for parity game kernels
+omega_ro_global {
+	directionWriteOrRead	= "true";
+	HostDoWrite				= "false";
+	HostDoRead				= "false";
+	memAccessFlag			= "CL_MEM_READ_ONLY";
+	baseTypeSize			= "4";
+	baseTypeMultiple		= "1";
+	baseTypeXDimMultiple	= "0";
+	baseTypeYDimMultiple	= "0";
+	deviceMultiple			= "false";
+	isGlobalMemory			= "true";
+	isConstantMemory		= "false";
+	isLocalMemory			= "false";
+	isRangeScalable			= "false";
+	requiresSubBuffering	= "false";
+	equalSubBufferSizes		= "false";
+	isNewOrResident			= "true";
+}
 
-	# argument 0.0: x_aps_bags
-	x_aps_bags{
-        MemConfig               = "pfaces_rw_global";
-        requiresSubBuffering    = "true";
-	}
+omega_res_rw_global {
+	directionWriteOrRead	= "false";
+	HostDoWrite				= "false";
+	HostDoRead				= "false";
+	memAccessFlag			= "CL_MEM_READ_WRITE";
+	baseTypeSize			= "4";
+	baseTypeMultiple		= "1";
+	baseTypeXDimMultiple	= "0";
+	baseTypeYDimMultiple	= "0";
+	deviceMultiple			= "false";
+	isGlobalMemory			= "true";
+	isConstantMemory		= "false";
+	isLocalMemory			= "false";
+	isRangeScalable			= "false";
+	requiresSubBuffering	= "false";
+	equalSubBufferSizes		= "false";
+	isNewOrResident			= "false";
+}
 
-	# argument 0.1: num_aps_subsets
-	num_aps_subsets{
-        MemConfig               = "pfaces_ro_constant";
-	}
+omega_res_ro_global {
+	directionWriteOrRead	= "true";
+	HostDoWrite				= "false";
+	HostDoRead				= "false";
+	memAccessFlag			= "CL_MEM_READ_ONLY";
+	baseTypeSize			= "4";
+	baseTypeMultiple		= "1";
+	baseTypeXDimMultiple	= "0";
+	baseTypeYDimMultiple	= "0";
+	deviceMultiple			= "false";
+	isGlobalMemory			= "true";
+	isConstantMemory		= "false";
+	isLocalMemory			= "false";
+	isRangeScalable			= "false";
+	requiresSubBuffering	= "false";
+	equalSubBufferSizes		= "false";
+	isNewOrResident			= "false";
+}
 
-	# argument 0.2: aps_subsets
-	aps_subsets{
-        MemConfig               = "pfaces_ro_constant";
+omega_res_ro_constant {
+	directionWriteOrRead	= "true";
+	HostDoWrite				= "false";
+	HostDoRead				= "false";
+	memAccessFlag			= "CL_MEM_READ_ONLY";
+	baseTypeSize			= "4";
+	baseTypeMultiple		= "1";
+	baseTypeXDimMultiple	= "0";
+	baseTypeYDimMultiple	= "0";
+	deviceMultiple			= "false";
+	isGlobalMemory			= "false";
+	isConstantMemory		= "true";
+	isLocalMemory			= "false";
+	isRangeScalable			= "false";
+	requiresSubBuffering	= "false";
+	equalSubBufferSizes		= "false";
+	isNewOrResident			= "false";
+}
+
+# ======================================================================
+# Stage 1: Atomic Proposition Discovery & Symbolic Model Construction
+# ======================================================================
+
+discover_x_aps {
+	x_aps_bags {
+		MemConfig            = "pfaces_rw_global";
+		requiresSubBuffering = "true";
 	}
-	
-	# argument 0.3: aps_subsets_assignments
-	aps_subsets_assignments{
-        MemConfig               = "pfaces_ro_constant";
+	num_aps_subsets {
+		MemConfig = "pfaces_ro_constant";
+	}
+	aps_subsets {
+		MemConfig = "pfaces_ro_constant";
+	}
+	aps_subsets_assignments {
+		MemConfig = "pfaces_ro_constant";
 	}
 }
 
-# function 1: discover_u_aps
-discover_u_aps { 
-
-	# argument 1.0: u_aps_bags
-	u_aps_bags{
-        MemConfig               = "pfaces_rw_global";
-        requiresSubBuffering    = "true";
+discover_u_aps {
+	u_aps_bags {
+		MemConfig            = "pfaces_rw_global";
+		requiresSubBuffering = "true";
 	}
-
-	# argument 1.1: num_aps_subsets
-	num_aps_subsets{
-        MemConfig               = "pfaces_ro_constant";
+	num_aps_subsets {
+		MemConfig = "pfaces_ro_constant";
 	}
-
-	# argument 1.2: aps_subsets
-	aps_subsets{
-        MemConfig               = "pfaces_ro_constant";
+	aps_subsets {
+		MemConfig = "pfaces_ro_constant";
 	}
-	
-	# argument 1.3: aps_subsets_assignments
-	aps_subsets_assignments{
-        MemConfig               = "pfaces_ro_constant";
+	aps_subsets_assignments {
+		MemConfig = "pfaces_ro_constant";
 	}
 }
 
-# function 2: construct_symmodel
 construct_symmodel {
+	xu_posts_bags {
+		MemConfig            = "pfaces_rw_global";
+		requiresSubBuffering = "true";
+	}
+}
 
-	# argument 2.0: xu_posts_bags
-	xu_posts_bags{
-        MemConfig               = "pfaces_rw_global";
-        requiresSubBuffering    = "true";
+# ======================================================================
+# Stage 2: Data-Parallel Parity Game Arena Construction
+# ======================================================================
+
+pgame_init_maps {
+	pg_cfg {
+		MemConfig = "omega_ro_global";
+	}
+	sys_id_map {
+		MemConfig = "pfaces_rw_global";
+	}
+	env_id_map {
+		MemConfig = "pfaces_rw_global";
+	}
+}
+
+pgame_init_root {
+	pg_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_init_maps.pg_cfg";
+	}
+	init_states {
+		MemConfig = "omega_ro_global";
+	}
+	sys_id_map {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgame_init_maps.sys_id_map";
+	}
+	sys_node_qx {
+		MemConfig = "pfaces_rw_global";
+	}
+	sys_front_a {
+		MemConfig = "pfaces_rw_global";
+	}
+	env_deg {
+		MemConfig = "pfaces_rw_global";
+	}
+	pg_counts {
+		MemConfig = "pfaces_rw_global";
+	}
+}
+
+pgame_bfs_expand_sys {
+	pg_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_init_maps.pg_cfg";
+	}
+	sys_front_a {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_init_root.sys_front_a";
+	}
+	sys_front_b {
+		MemConfig = "pfaces_rw_global";
+	}
+	sys_node_qx {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_init_root.sys_node_qx";
+	}
+	x_aps_bags {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "discover_x_aps.x_aps_bags";
+	}
+	u_aps_bags {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "discover_u_aps.u_aps_bags";
+	}
+	dpa_succ {
+		MemConfig = "omega_ro_global";
+	}
+	dpa_is_top {
+		MemConfig = "omega_ro_global";
+	}
+	dpa_is_bottom {
+		MemConfig = "omega_ro_global";
+	}
+	env_id_map {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgame_init_maps.env_id_map";
+	}
+	env_node_qxu {
+		MemConfig = "pfaces_rw_global";
+	}
+	env_front {
+		MemConfig = "pfaces_rw_global";
+	}
+	pg_counts {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgame_init_root.pg_counts";
+	}
+}
+
+pgame_bfs_expand_env {
+	pg_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_init_maps.pg_cfg";
+	}
+	env_front {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_bfs_expand_sys.env_front";
+	}
+	env_node_qxu {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_bfs_expand_sys.env_node_qxu";
+	}
+	xu_posts_bags {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "construct_symmodel.xu_posts_bags";
+	}
+	pg_grid_real {
+		MemConfig = "pfaces_ro_constant";
+	}
+	pg_grid_int {
+		MemConfig = "pfaces_ro_constant";
+	}
+	sys_id_map {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgame_init_maps.sys_id_map";
+	}
+	sys_node_qx {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgame_init_root.sys_node_qx";
+	}
+	sys_front_a {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgame_init_root.sys_front_a";
+	}
+	sys_front_b {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgame_bfs_expand_sys.sys_front_b";
+	}
+	env_deg {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgame_init_root.env_deg";
+	}
+	pg_counts {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgame_init_root.pg_counts";
+	}
+}
+
+pgame_count_sys_deg {
+	pg_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_init_maps.pg_cfg";
+	}
+	sys_node_qx {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_init_root.sys_node_qx";
+	}
+	x_aps_bags {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "discover_x_aps.x_aps_bags";
+	}
+	u_aps_bags {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "discover_u_aps.u_aps_bags";
+	}
+	dpa_succ {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_bfs_expand_sys.dpa_succ";
+	}
+	dpa_is_bottom {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_bfs_expand_sys.dpa_is_bottom";
+	}
+	sys_deg {
+		MemConfig = "pfaces_rw_global";
+	}
+}
+
+pgame_scan_l0 {
+	pg_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_init_maps.pg_cfg";
+	}
+	sys_deg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_count_sys_deg.sys_deg";
+	}
+	sys_succs_begin {
+		MemConfig = "pfaces_rw_global";
+	}
+	env_deg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_init_root.env_deg";
+	}
+	env_succs_begin {
+		MemConfig = "pfaces_rw_global";
+	}
+	scan_l1_buf {
+		MemConfig = "pfaces_rw_global";
+	}
+}
+
+pgame_scan_l1 {
+	pg_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_init_maps.pg_cfg";
+	}
+	scan_l1_buf {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgame_scan_l0.scan_l1_buf";
+	}
+	scan_l2_buf {
+		MemConfig = "pfaces_rw_global";
+	}
+}
+
+pgame_scan_l2 {
+	pg_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_init_maps.pg_cfg";
+	}
+	scan_l2_buf {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgame_scan_l1.scan_l2_buf";
+	}
+}
+
+pgame_scan_add {
+	pg_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_init_maps.pg_cfg";
+	}
+	sys_succs_begin {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgame_scan_l0.sys_succs_begin";
+	}
+	env_succs_begin {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgame_scan_l0.env_succs_begin";
+	}
+	scan_l1_buf {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_scan_l0.scan_l1_buf";
+	}
+	scan_l2_buf {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_scan_l1.scan_l2_buf";
+	}
+}
+
+pgame_fill_sys_csr {
+	pg_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_init_maps.pg_cfg";
+	}
+	sys_node_qx {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_init_root.sys_node_qx";
+	}
+	sys_succs_begin {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_scan_l0.sys_succs_begin";
+	}
+	x_aps_bags {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "discover_x_aps.x_aps_bags";
+	}
+	u_aps_bags {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "discover_u_aps.u_aps_bags";
+	}
+	dpa_succ {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_bfs_expand_sys.dpa_succ";
+	}
+	dpa_color {
+		MemConfig = "omega_ro_global";
+	}
+	dpa_is_top {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_bfs_expand_sys.dpa_is_top";
+	}
+	dpa_is_bottom {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_bfs_expand_sys.dpa_is_bottom";
+	}
+	env_id_map {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_init_maps.env_id_map";
+	}
+	sys_succs_node {
+		MemConfig = "pfaces_rw_global";
+	}
+	sys_succs_color {
+		MemConfig = "pfaces_rw_global";
+	}
+	sys_output_u {
+		MemConfig = "pfaces_rw_global";
+	}
+}
+
+pgame_fill_env_csr {
+	pg_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_init_maps.pg_cfg";
+	}
+	init_states {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_init_root.init_states";
+	}
+	env_node_qxu {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_bfs_expand_sys.env_node_qxu";
+	}
+	env_succs_begin {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_scan_l0.env_succs_begin";
+	}
+	xu_posts_bags {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "construct_symmodel.xu_posts_bags";
+	}
+	pg_grid_real {
+		MemConfig      = "omega_res_ro_constant";
+		residentArgRef = "pgame_bfs_expand_env.pg_grid_real";
+	}
+	pg_grid_int {
+		MemConfig      = "omega_res_ro_constant";
+		residentArgRef = "pgame_bfs_expand_env.pg_grid_int";
+	}
+	sys_id_map {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_init_maps.sys_id_map";
+	}
+	env_succs_node {
+		MemConfig = "pfaces_rw_global";
+	}
+	env_input_x {
+		MemConfig = "pfaces_rw_global";
+	}
+}
+
+# ======================================================================
+# Stage 3: Data-Parallel Parity Game Strategy Iteration Solver
+# ======================================================================
+
+pgsolve_zero_u32 {
+	ps_status {
+		MemConfig = "pfaces_rw_global";
+	}
+}
+
+pgsolve_count_colors {
+	ps_cfg {
+		MemConfig = "omega_ro_global";
+	}
+	sys_succs_color {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_fill_sys_csr.sys_succs_color";
+	}
+	color_buf {
+		MemConfig = "pfaces_rw_global";
+	}
+}
+
+pgsolve_remap_colors {
+	ps_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_count_colors.ps_cfg";
+	}
+	sys_succs_color {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgame_fill_sys_csr.sys_succs_color";
+	}
+	color_buf {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_count_colors.color_buf";
+	}
+}
+
+pgsolve_init_state {
+	ps_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_count_colors.ps_cfg";
+	}
+	sys_winner {
+		MemConfig = "pfaces_rw_global";
+	}
+	env_winner {
+		MemConfig = "pfaces_rw_global";
+	}
+	sys_strategy {
+		MemConfig = "pfaces_rw_global";
+	}
+	env_strategy {
+		MemConfig = "pfaces_rw_global";
+	}
+	ps_status {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgsolve_zero_u32.ps_status";
+	}
+}
+
+pgsolve_bf_init_sys {
+	ps_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_count_colors.ps_cfg";
+	}
+	sys_winner {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_init_state.sys_winner";
+	}
+	sys_dist {
+		MemConfig = "pfaces_rw_global";
+	}
+	sys_dirty {
+		MemConfig = "pfaces_rw_global";
+	}
+}
+
+pgsolve_bf_init_env {
+	ps_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_count_colors.ps_cfg";
+	}
+	env_winner {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_init_state.env_winner";
+	}
+	env_dist {
+		MemConfig = "pfaces_rw_global";
+	}
+	env_dirty {
+		MemConfig = "pfaces_rw_global";
+	}
+}
+
+pgsolve_bf_sys_iter {
+	ps_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_count_colors.ps_cfg";
+	}
+	sys_winner {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_init_state.sys_winner";
+	}
+	sys_succs_begin {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_scan_l0.sys_succs_begin";
+	}
+	sys_succs_node {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_fill_sys_csr.sys_succs_node";
+	}
+	sys_succs_color {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_fill_sys_csr.sys_succs_color";
+	}
+	sys_strategy {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_init_state.sys_strategy";
+	}
+	sys_dist {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgsolve_bf_init_sys.sys_dist";
+	}
+	env_dist {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_bf_init_env.env_dist";
+	}
+	sys_dirty {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgsolve_bf_init_sys.sys_dirty";
+	}
+	env_dirty {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_bf_init_env.env_dirty";
+	}
+	ps_status {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgsolve_zero_u32.ps_status";
+	}
+}
+
+pgsolve_bf_env_iter {
+	ps_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_count_colors.ps_cfg";
+	}
+	env_winner {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_init_state.env_winner";
+	}
+	env_succs_begin {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_scan_l0.env_succs_begin";
+	}
+	env_succs_node {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_fill_env_csr.env_succs_node";
+	}
+	env_strategy {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_init_state.env_strategy";
+	}
+	sys_dist {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_bf_init_sys.sys_dist";
+	}
+	env_dist {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgsolve_bf_init_env.env_dist";
+	}
+	sys_dirty {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_bf_init_sys.sys_dirty";
+	}
+	env_dirty {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgsolve_bf_init_env.env_dirty";
+	}
+	ps_status {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgsolve_zero_u32.ps_status";
+	}
+}
+
+pgsolve_si_sys {
+	ps_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_count_colors.ps_cfg";
+	}
+	sys_winner {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_init_state.sys_winner";
+	}
+	env_winner {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_init_state.env_winner";
+	}
+	sys_succs_begin {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_scan_l0.sys_succs_begin";
+	}
+	sys_succs_node {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_fill_sys_csr.sys_succs_node";
+	}
+	sys_succs_color {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_fill_sys_csr.sys_succs_color";
+	}
+	sys_strategy {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgsolve_init_state.sys_strategy";
+	}
+	sys_dist {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_bf_init_sys.sys_dist";
+	}
+	env_dist {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_bf_init_env.env_dist";
+	}
+	ps_status {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgsolve_zero_u32.ps_status";
+	}
+}
+
+pgsolve_si_env {
+	ps_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_count_colors.ps_cfg";
+	}
+	sys_winner {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_init_state.sys_winner";
+	}
+	env_winner {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_init_state.env_winner";
+	}
+	env_succs_begin {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_scan_l0.env_succs_begin";
+	}
+	env_succs_node {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_fill_env_csr.env_succs_node";
+	}
+	env_strategy {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgsolve_init_state.env_strategy";
+	}
+	sys_dist {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_bf_init_sys.sys_dist";
+	}
+	env_dist {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_bf_init_env.env_dist";
+	}
+	ps_status {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgsolve_zero_u32.ps_status";
+	}
+}
+
+pgsolve_update_env_nodes {
+	ps_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_count_colors.ps_cfg";
+	}
+	env_winner {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgsolve_init_state.env_winner";
+	}
+	env_dist {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_bf_init_env.env_dist";
+	}
+	ps_status {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgsolve_zero_u32.ps_status";
+	}
+}
+
+pgsolve_update_sys_nodes {
+	ps_cfg {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_count_colors.ps_cfg";
+	}
+	sys_winner {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgsolve_init_state.sys_winner";
+	}
+	env_winner {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_init_state.env_winner";
+	}
+	sys_succs_begin {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_scan_l0.sys_succs_begin";
+	}
+	sys_succs_node {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgame_fill_sys_csr.sys_succs_node";
+	}
+	sys_strategy {
+		MemConfig      = "omega_res_rw_global";
+		residentArgRef = "pgsolve_init_state.sys_strategy";
+	}
+	sys_dist {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_bf_init_sys.sys_dist";
+	}
+	env_dist {
+		MemConfig      = "omega_res_ro_global";
+		residentArgRef = "pgsolve_bf_init_env.env_dist";
 	}
 }

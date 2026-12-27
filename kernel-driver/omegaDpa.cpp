@@ -96,12 +96,27 @@ inline std::pair<bool, size_t> TotalDPA::is_state_in_states(const strix_aut::pro
 }
 
 void TotalDPA::cache_states(){
-    size_t state_idx = 0;
-    for(auto state : states){
-        dpa_state_idx_map.insert(std::make_pair(state,state_idx));
-        state_idx++;
+    dpa_state_idx_map.clear();
+    const size_t n_states = states.size();
+    for(size_t state_idx = 0; state_idx < n_states; state_idx++){
+        dpa_state_idx_map.insert(std::make_pair(states[state_idx], state_idx));
     }
     dpa_state_idx_map_ready = true;
+
+    // Populate flat contiguous O(1) lookup tables (also uploaded directly to OpenCL GPU)
+    n_possible_letters = (size_t(1) << n_io_vars);
+    flat_succ.assign(n_states * n_possible_letters, 0u);
+    flat_color.assign(n_states * n_possible_letters, 0u);
+    flat_is_top.resize(n_states);
+    flat_is_bottom.resize(n_states);
+    for (size_t q = 0; q < n_states; ++q) {
+        flat_is_top[q]    = states_is_top[q] ? 1u : 0u;
+        flat_is_bottom[q] = states_is_bottom[q] ? 1u : 0u;
+        for (size_t l = 0; l < n_possible_letters; ++l) {
+            flat_succ[q * n_possible_letters + l]  = static_cast<uint32_t>(state_edges[q][l].successor_idx);
+            flat_color[q * n_possible_letters + l] = static_cast<uint32_t>(state_edges[q][l].cs.color);
+        }
+    }
 }
 
 TotalDPA::TotalDPA(const std::string& filename){
@@ -212,32 +227,29 @@ std::string TotalDPA::getLtlFormula(){
 }
 
 strix_aut::ColorScore TotalDPA::getSuccessor(const symbolic_t& state_idx, symbolic_t& successor_idx, const strix_aut::letter_t& io_letter){
-
-    std::pair<bool, size_t> found_state = is_state_in_states(states[state_idx]);
-    if(!found_state.first)
+    if(state_idx >= states.size())
         throw std::runtime_error("getSuccessor: The state is not found in the list of states.");
 
-    if(io_letter >= std::pow(2,n_io_vars))
+    if(io_letter >= n_possible_letters)
         throw std::runtime_error("getSuccessor: Invalid IO letter supplied.");
 
-    successor_idx = state_edges[found_state.second][io_letter].successor_idx;
-    return state_edges[found_state.second][io_letter].cs;
+    const TotalDpaEdge& edge = state_edges[state_idx][io_letter];
+    successor_idx = edge.successor_idx;
+    return edge.cs;
 }
 
 bool TotalDPA::isTopState(const symbolic_t& state_idx){
-    std::pair<bool, size_t> found_state = is_state_in_states(states[state_idx]);
-    if(!found_state.first)
+    if(state_idx >= states_is_top.size())
         throw std::runtime_error("isTopState: The state is not found in the list of states.");
 
-    return states_is_top[found_state.second];
+    return states_is_top[state_idx];
 }
 
 bool TotalDPA::isBottomState(const symbolic_t& state_idx){
-    std::pair<bool, size_t> found_state = is_state_in_states(states[state_idx]);
-    if(!found_state.first)
+    if(state_idx >= states_is_bottom.size())
         throw std::runtime_error("isBottomState: The state is not found in the list of states.");
 
-    return states_is_bottom[found_state.second];
+    return states_is_bottom[state_idx];
 }    
 
 void TotalDPA::dumpDPA(std::vector<symbolic_t>& dpa_data){

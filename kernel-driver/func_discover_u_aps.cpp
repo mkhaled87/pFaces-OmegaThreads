@@ -108,6 +108,14 @@ namespace pFacesOmegaKernels {
 		auto u_aps_temp = pfacesUtils::strSplit(u_aps_names, ",", false);
 		if(u_aps_temp.size() == 0){
 			dont_discover_u_aps = true;
+			func_info_discover_u_aps =
+				std::make_pair<std::string, std::vector<arg_info>>(
+					discover_u_aps_func_name.c_str(), {
+						std::make_tuple(discover_u_aps_arg_names[0], sizeof(cl_uint), 1),
+						std::make_tuple(discover_u_aps_arg_names[1], sizeof(cl_uint), 1),
+						std::make_tuple(discover_u_aps_arg_names[2], size_struct_u_ap_subset, 1),
+						std::make_tuple(discover_u_aps_arg_names[3], sizeof(char), 1),
+					});
 			return;
 		}
 		if(u_aps_temp.size() >= max_allowed_u_aps)
@@ -205,15 +213,21 @@ namespace pFacesOmegaKernels {
 			instrList.push_back(syncExec);
 		}
 
-		/* read the result memory buffer */
-		std::shared_ptr<pfacesInstruction> instr_readArg0 = std::make_shared<pfacesInstruction>();
-		instr_readArg0->setAsReadDeviceBuffer(
-			std::make_shared<pfacesDeviceReadJob>(targetDevice, funcIdx, numArgs, 0));
-		instrList.push_back(instr_readArg0);
-		if (multiDev) {
-			auto syncRead = std::make_shared<pfacesInstruction>();
-			syncRead->setAsBlockingSyncPoint();
-			instrList.push_back(syncRead);
+		/* read the result memory buffer when needed on host (CPU reference, multi-device gather, or test) */
+		bool needHostRead = (!use_gpu_pgame || multiDev);
+#ifdef TEST_FUNCTION
+		needHostRead = true;
+#endif
+		if (needHostRead) {
+			std::shared_ptr<pfacesInstruction> instr_readArg0 = std::make_shared<pfacesInstruction>();
+			instr_readArg0->setAsReadDeviceBuffer(
+				std::make_shared<pfacesDeviceReadJob>(targetDevice, funcIdx, numArgs, 0));
+			instrList.push_back(instr_readArg0);
+			if (multiDev) {
+				auto syncRead = std::make_shared<pfacesInstruction>();
+				syncRead->setAsBlockingSyncPoint();
+				instrList.push_back(syncRead);
+			}
 		}
 
 #ifdef TEST_FUNCTION
@@ -232,8 +246,11 @@ namespace pFacesOmegaKernels {
 	/* to init the function memory */
     void pFacesOmega::init_mem_discover_u_aps(){
 		
-		if(dont_discover_u_aps)
+		if(dont_discover_u_aps){
+			size_t buff0Idx = getBufferIndex(discover_u_aps_func_name, discover_u_aps_arg_names[0], memReport);
+			*((cl_uint*)dataPool[buff0Idx].first) = 0;
 			return;
+		}
 
 		// zero u_aps_bags
 		size_t buff0Idx = getBufferIndex(discover_u_aps_func_name, discover_u_aps_arg_names[0], memReport);

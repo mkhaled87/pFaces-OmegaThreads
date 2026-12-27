@@ -44,40 +44,46 @@ namespace pFacesOmegaKernels {
 	}
 #endif
 
-	/* a host-side funcion to dump the symbolic model */
+	/* a host-side funcion to dump the symbolic model (fast buffered I/O) */
 	size_t write_symmodel(void* pPackedKernel, void* pPackedParallelProgram){
-		static pfacesParallelProgram*  pParallelProgram = (pfacesParallelProgram*)pPackedParallelProgram;
-		static pFacesOmega* pKernel = (pFacesOmega*)pPackedKernel;
+		pfacesParallelProgram* pParallelProgram = (pfacesParallelProgram*)pPackedParallelProgram;
+		pFacesOmega* pKernel = (pFacesOmega*)pPackedKernel;
 
-        size_t buff0Idx = pKernel->getBufferIndex(construct_symmodel_func_name, construct_symmodel_arg_names[0], pKernel->memReport);
-		static concrete_t* pData	= (concrete_t*)pParallelProgram->m_dataPool[buff0Idx].first;
+		size_t buff0Idx = pKernel->getBufferIndex(construct_symmodel_func_name, construct_symmodel_arg_names[0], pKernel->memReport);
+		concrete_t* pData = (concrete_t*)pParallelProgram->m_dataPool[buff0Idx].first;
 
-		std::stringstream ss_symmoodel;
-		size_t num_cons_in_struct = pKernel->size_struct_xu_posts / sizeof(concrete_t);
-		for (size_t x_flat = 0; x_flat < pKernel->x_symbols; x_flat++){
-			for (size_t u_flat = 0; u_flat < pKernel->u_symbols; u_flat++){
-				size_t xu_flat = u_flat + x_flat*pKernel->u_symbols;
-				ss_symmoodel << "[x_" << x_flat << "," << "u_" << u_flat << "] => ";
+		std::string target_file =
+			pfacesFileIO::getFileDirectoryPath(pParallelProgram->m_spCfgReader->getConfigFilePath()) +
+			pParallelProgram->m_spCfgReader->readConfigValueString("project_name") +
+			std::string(".symmodel");
 
-				for (size_t i=0; i<pKernel->x_dim; i++){
-					concrete_t post_i_lb = pData[xu_flat*num_cons_in_struct + i];
-					concrete_t post_i_ub = pData[xu_flat*num_cons_in_struct + i + pKernel->x_dim];
-
-					ss_symmoodel << "[" << post_i_lb << "," << post_i_ub << "]";
-					if(i <  (pKernel->x_dim-1))
-						ss_symmoodel << "x";
-				}
-
-				ss_symmoodel << std::endl;
-			}	
+		FILE* fp = std::fopen(target_file.c_str(), "wb");
+		if (!fp) {
+			throw std::runtime_error("write_symmodel: failed to open output file: " + target_file);
 		}
+		std::vector<char> io_buf(1 << 20); // 1 MiB write buffer
+		std::setvbuf(fp, io_buf.data(), _IOFBF, io_buf.size());
 
-		std::string target_file = 
-            pfacesFileIO::getFileDirectoryPath(pParallelProgram->m_spCfgReader->getConfigFilePath()) + 
-            pParallelProgram->m_spCfgReader->readConfigValueString("project_name") + 
-            std::string(".symmodel");
-
-		pfacesFileIO::writeTextToFile(target_file, ss_symmoodel.str(), false);
+		const size_t num_cons_in_struct = pKernel->size_struct_xu_posts / sizeof(concrete_t);
+		const size_t x_dim = pKernel->x_dim;
+		const size_t u_symbols = pKernel->u_symbols;
+		char line_buf[512];
+		for (size_t x_flat = 0; x_flat < pKernel->x_symbols; x_flat++){
+			for (size_t u_flat = 0; u_flat < u_symbols; u_flat++){
+				size_t xu_flat = u_flat + x_flat * u_symbols;
+				int pos = std::snprintf(line_buf, sizeof(line_buf), "[x_%zu,u_%zu] => ", x_flat, u_flat);
+				for (size_t i = 0; i < x_dim; i++){
+					double post_i_lb = static_cast<double>(pData[xu_flat * num_cons_in_struct + i]);
+					double post_i_ub = static_cast<double>(pData[xu_flat * num_cons_in_struct + i + x_dim]);
+					pos += std::snprintf(
+						line_buf + pos, sizeof(line_buf) - static_cast<size_t>(pos),
+						i < (x_dim - 1) ? "[%g,%g]x" : "[%g,%g]\n",
+						post_i_lb, post_i_ub);
+				}
+				std::fwrite(line_buf, 1, static_cast<size_t>(pos), fp);
+			}
+		}
+		std::fclose(fp);
 		return 0;
 	}
 	
@@ -160,15 +166,24 @@ namespace pFacesOmegaKernels {
 			instrList.push_back(syncExec);
 		}
 
-		/* read the result memory buffer */
-		std::shared_ptr<pfacesInstruction> instr_readArg0 = std::make_shared<pfacesInstruction>();
-		instr_readArg0->setAsReadDeviceBuffer(
-			std::make_shared<pfacesDeviceReadJob>(targetDevice, funcIdx, numArgs, 0));
-		instrList.push_back(instr_readArg0);
-		if (multiDev) {
-			auto syncRead = std::make_shared<pfacesInstruction>();
-			syncRead->setAsBlockingSyncPoint();
-			instrList.push_back(syncRead);
+		/* dump symbolic model ? */
+		bool write_symmoodel = m_spCfg->readConfigValueBool("system.write_symmodel");
+
+		/* read the result memory buffer only when host needs it (keeps xu_posts_bags resident on device!) */
+		bool needHostRead = (!use_gpu_pgame || multiDev || write_symmoodel);
+#ifdef TEST_FUNCTION
+		needHostRead = true;
+#endif
+		if (needHostRead) {
+			std::shared_ptr<pfacesInstruction> instr_readArg0 = std::make_shared<pfacesInstruction>();
+			instr_readArg0->setAsReadDeviceBuffer(
+				std::make_shared<pfacesDeviceReadJob>(targetDevice, funcIdx, numArgs, 0));
+			instrList.push_back(instr_readArg0);
+			if (multiDev) {
+				auto syncRead = std::make_shared<pfacesInstruction>();
+				syncRead->setAsBlockingSyncPoint();
+				instrList.push_back(syncRead);
+			}
 		}
 
 #ifdef TEST_FUNCTION
@@ -183,8 +198,6 @@ namespace pFacesOmegaKernels {
 		instrList.push_back(instr_hostTest);
 #endif
 
-		/* dump symbolic model ? */
-		bool write_symmoodel = m_spCfg->readConfigValueBool("system.write_symmodel");
 		if(write_symmoodel){
 
 			/* a message */

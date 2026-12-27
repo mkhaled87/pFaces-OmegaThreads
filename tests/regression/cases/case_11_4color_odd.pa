@@ -1,0 +1,15 @@
+in_vars: {zonea,zoneb}
+out_vars: {}
+ltl_formula: 4color_odd_direct_dpa
+n_io_vars: 2
+product_state_size: 1
+simplified_ltl: 0
+parity: 1
+max_color: 3
+statuses: {2,2}
+n_states: 2
+states: {0};{1};
+states_is_top: {0,0}
+states_is_bottom: {0,0}
+state_0_edges: {0,0,2,0.0};{1,1,1,0.5};{2,0,0,0.0};{3,0,3,0.5}
+state_1_edges: {0,1,2,0.0};{1,1,2,0.0};{2,0,3,0.5};{3,1,0,0.0}

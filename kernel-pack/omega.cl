@@ -9,6 +9,13 @@
 #define concrete_t @@concrete_t_name@@
 #define symbolic_t @@symbolic_t_name@@
 
+#define PG_NODE_TOP_ID     @@PG_NODE_TOP_ID@@
+#define PG_NODE_BOTTOM_ID  @@PG_NODE_BOTTOM_ID@@
+#define PG_EDGE_BOTTOM_ID  @@PG_EDGE_BOTTOM_ID@@
+#ifndef PG_SCAN_WG
+#define PG_SCAN_WG         @@PG_SCAN_WG@@
+#endif
+
 // load some values from the config file
 #define ssDim @pfaces-configValue:"system.states.dimension"
 #define ssQnt @pfaces-configValue:"system.states.quantizers"
@@ -25,8 +32,14 @@
 /* utility functions */
 @pfaces-include:"omega_utils.cl"
 
-/* kernel functions for identifying the artomic propositions */
+/* kernel functions for identifying the atomic propositions */
 @pfaces-include:"omega_aps.cl"
 
 /* a kernel function for constructing the symbolic model */
 @pfaces-include:"omega_symmodel.cl"
+
+/* kernel functions for data-parallel parity game construction */
+@pfaces-include:"omega_pgame_construct.cl"
+
+/* kernel functions for data-parallel parity game solving */
+@pfaces-include:"omega_pgame_solve.cl"

@@ -72,6 +72,12 @@ class TotalDPA{
     std::map<strix_aut::product_state_t, size_t> dpa_state_idx_map;
     bool dpa_state_idx_map_ready = false;
 
+    // flat O(1) contiguous tables for both fast CPU access and direct GPU upload
+    std::vector<uint32_t> flat_succ;
+    std::vector<uint32_t> flat_color;
+    std::vector<uint8_t>  flat_is_top;
+    std::vector<uint8_t>  flat_is_bottom;
+
     // constants
     const std::string err_invalid_input = "Invalid input file: ";
 
@@ -101,6 +107,12 @@ public:
     // is a state TOP/BUTTOM ?
     bool isTopState(const symbolic_t& state_idx);
     bool isBottomState(const symbolic_t& state_idx);
+
+    // direct flat O(1) table getters for GPU upload
+    const std::vector<uint32_t>& getFlatSucc() const { return flat_succ; }
+    const std::vector<uint32_t>& getFlatColor() const { return flat_color; }
+    const std::vector<uint8_t>&  getFlatIsTop() const { return flat_is_top; }
+    const std::vector<uint8_t>&  getFlatIsBottom() const { return flat_is_bottom; }
 
     // dump the dpa to memory
     // the vector will contain a groups of symbolic_t values
