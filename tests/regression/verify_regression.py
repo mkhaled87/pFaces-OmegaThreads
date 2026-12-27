@@ -579,13 +579,14 @@ PRODUCTION_EXAMPLES = [
     ("pickupdelivery_hybrid", "examples/pickupdelivery_hybrid", "pickupdelivery.cfg",   True, "verify_closedloop.py"),
     ("deepracer_xsmall",      "examples/deepracer",             "deepracer_xsmall.cfg", True, "verify_closedloop.py"),
     ("vehicle3d",             "examples/vehicle3d",             "vehicle.cfg",          True, "verify_closedloop.py"),
+    ("urban_av4d",            "examples/urban_av4d",            "urban_av4d.cfg",       True, "verify_closedloop.py"),
 ]
 
 
 def main():
     ap = argparse.ArgumentParser(description="OmegaThreads Formal Regression & Adversarial Verification Suite")
     ap.add_argument("--device", type=int, default=1, help="OpenCL device index")
-    ap.add_argument("--full", action="store_true", help="Also run all 6 production examples & verify_closedloop.py")
+    ap.add_argument("--full", action="store_true", help="Also run all production examples & verify_closedloop.py")
     ap.add_argument("--cpu-ref", action="store_true", help="Force OMEGA_USE_CPU_REFERENCE=1")
     ap.add_argument("--save-baseline", type=Path, default=None, help="Save results JSON as baseline oracle")
     ap.add_argument("--compare-baseline", type=Path, default=None, help="Compare results against baseline oracle JSON")
@@ -637,7 +638,7 @@ def main():
         results[name] = res
 
     if args.full:
-        print("\n=== Running 6 Production Examples + Closed-Loop Verification ===")
+        print(f"\n=== Running {len(PRODUCTION_EXAMPLES)} Production Examples + Closed-Loop Verification ===")
         for name, rel_dir, cfg_file, expected_real, cl_script in PRODUCTION_EXAMPLES:
             wdir = REPO_ROOT / rel_dir
             res = run_pfaces_case(wdir, cfg_file, args.device, extra_env)

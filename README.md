@@ -482,6 +482,33 @@ All benchmarks feature standalone, headless closed-loop verification scripts (`v
 
 ---
 
+### **6. `urban_av4d`: 4D Nonlinear Urban Autonomous Shuttle with Adversarial Crosswalk (17 APs, 3-Color GR(1) Streett)**
+
+* **Directory**: [`examples/urban_av4d`](examples/urban_av4d)
+* **Continuous Adversarial Dynamics**: 4D nonlinear 4-wheel-steering bidirectional shuttle $(p_x, p_y, \theta)$ with speed-proportional tire-slip disturbances ($|w_x|, |w_y| \le 0.03|v|$) coupled with a 1D adversarial crossing pedestrian $s_{\text{ped}} \in [0.0, 3.0]\,\text{m}$ ($|v_{\text{ped}}(t)| \le 1.0\,\text{m/s}$, $\Delta t = 0.4\,\text{s}$). State space has $42{,}483$ symbolic cells $\times 35$ control actions.
+* **17-AP Multi-Color $\omega$-Regular LTL Specification** ($2^{17} = 131{,}072$ alphabet letters: 13 state APs + 4 control APs):
+  - **Hard Safety & Rollover Envelope**: $\mathbf{G}(\text{inbounds} \land \neg\text{canal} \land \neg\text{construction} \land \neg(\text{crosswalk} \land \text{pedinroad}) \land \text{safeturn})$
+  - **Traffic & Actuator Laws**: $\mathbf{G}(\text{schoolzone} \to (\text{slowspeed} \land \text{gentlesteer})) \land \mathbf{G}(\text{workzone} \to \text{slowspeed}) \land \mathbf{G}((\text{yieldzone} \land \text{pedinroad}) \to (\text{slowspeed} \land \text{gentlesteer}))$
+  - **Strict Express-Return Ordering (Weak Until)**: $\mathbf{G}((\text{schoolstop} \land \text{stopped}) \to (\neg(\text{station2} \land \text{stopped}) \mathbin{\mathbf{W}} (\text{station1} \land \text{stopped}))) \land \mathbf{G}((\text{station2} \land \text{stopped}) \to (\neg(\text{station1} \land \text{stopped}) \mathbin{\mathbf{W}} (\text{schoolstop} \land \text{stopped})))$
+  - **GR(1) / Streett Fairness Reactivity** (provably non-Büchi, 3 parity colors): $\mathbf{GF}(\text{pedclear}) \to (\mathbf{GF}(\text{schoolstop} \land \text{stopped}) \land \mathbf{GF}(\text{station1} \land \text{stopped}) \land \mathbf{GF}(\text{station2} \land \text{stopped}) \land \mathbf{GF}(\text{depot}))$
+* **Synthesis & Verification Details**:
+  - `omega_ltl` compiles all 17 APs in **5.4 ms** into a **17-state, 3-color (`EVEN`)** symbolic DPA compressed into a **4,849-node / 48-leaf GPU decision tree** (460× smaller than an explicit $17 \times 2^{17}$ table).
+  - Pure-`pFaces` OpenCL constructs a **6.10M-node / 96.9M-edge** parity game (`5.81M` model nodes, `90.52M` model edges) and solves it via parallel strategy iteration (`31 SI iters`) in **~2.3 s GPU execution (~9.9 s total wall time)**, producing a **36,018-state** Mealy machine (`urban_av4d.mdf`).
+  - `verify_closedloop.py` verifies the same continuous RK4 controller across **4 adversarial scenarios**: periodic crossing, adversarial dart-out timing attack, permanently blocking pedestrian (unconditional safety under violated fairness), and 5-seed Monte Carlo disturbance stress tests — all with **0 violations**.
+* **Run Commands**:
+  ```bash
+  cd examples/urban_av4d
+  pfaces -CG -d 1 -k omega@../../kernel-pack -cfg urban_av4d.cfg -p
+  python3 verify_closedloop.py
+  ```
+* **Closed-Loop Verification Plot**:
+
+  <p align="center">
+    <img src="examples/urban_av4d/closedloop_trajectory.png" alt="4D Urban Autonomous Shuttle Closed-Loop Verification" width="95%"/>
+  </p>
+
+---
+
 ## Future Features
 - [x] CMake version of the build.
 - [x] A parallel version of the game solver (CPU-only)

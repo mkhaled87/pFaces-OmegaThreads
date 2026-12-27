@@ -109,6 +109,10 @@ if [ "${RUN_HEAVY_TESTS:-0}" = "1" ]; then
     # 5. 3D Autonomous Vehicle with Growth-Bound ODE Abstraction & Multi-Target LTL
     run_test_case "examples/vehicle3d" "vehicle.cfg" "vehicle.mdf" "vehicle.symmodel"
     run_closedloop_verification "examples/vehicle3d"
+
+    # 6. 4D Nonlinear Urban Autonomous Shuttle with Adversarial Crosswalk & 17-AP GR(1) LTL
+    run_test_case "examples/urban_av4d" "urban_av4d.cfg" "urban_av4d.mdf"
+    run_closedloop_verification "examples/urban_av4d"
 fi
 
 echo "All OmegaThreads E2E tests passed."
