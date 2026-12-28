@@ -344,8 +344,14 @@ __kernel void pgame_count_sys_deg(
     sys_deg[sid] = deg;
 }
 
-/* Shared workgroup Blelloch exclusive scan helper */
-inline uint pgame_wg_blelloch(__local uint* sdata, const uint lid) {
+/*
+ * Shared workgroup Blelloch exclusive scan helper.
+ * Must always be invoked from top-level uniform workgroup control flow
+ * (never inside conditional branches or after early returns) so all OpenCL 1.2
+ * compilers (including CPU work-group vectorizers like PoCL) treat every
+ * barrier as unconditionally uniform across the workgroup.
+ */
+inline void pgame_wg_blelloch(__local uint* sdata, __local uint* s_block_sum, const uint lid) {
     barrier(CLK_LOCAL_MEM_FENCE);
     for (uint offset = 1u; offset < (uint)PG_SCAN_WG; offset <<= 1u) {
         const uint idx = (lid + 1u) * (offset << 1u) - 1u;
@@ -354,9 +360,8 @@ inline uint pgame_wg_blelloch(__local uint* sdata, const uint lid) {
         }
         barrier(CLK_LOCAL_MEM_FENCE);
     }
-    uint block_sum = 0u;
     if (lid == 0u) {
-        block_sum = sdata[PG_SCAN_WG - 1];
+        *s_block_sum = sdata[PG_SCAN_WG - 1];
         sdata[PG_SCAN_WG - 1] = 0u;
     }
     barrier(CLK_LOCAL_MEM_FENCE);
@@ -369,7 +374,6 @@ inline uint pgame_wg_blelloch(__local uint* sdata, const uint lid) {
         }
         barrier(CLK_LOCAL_MEM_FENCE);
     }
-    return block_sum;
 }
 
 /*
@@ -396,27 +400,42 @@ __kernel void pgame_scan_l0(
     __global uint* scan_l1_buf
 ) {
     __local uint sdata[PG_SCAN_WG];
+    __local uint s_bsum;
     const uint lid     = (uint)get_local_id(0);
     const uint bid     = (uint)get_group_id(0);
     const uint sys_nb1 = pg_cfg[PG_CFG_SYS_NB1];
     const uint env_nb1 = pg_cfg[PG_CFG_ENV_NB1];
 
+    uint val = 0u;
     if (bid < sys_nb1) {
         const uint n_sys = pg_cfg[PG_CFG_N_SYS];
         const uint gid = bid * (uint)PG_SCAN_WG + lid;
-        sdata[lid] = (gid < n_sys) ? sys_deg[gid] : 0u;
-        const uint bsum = pgame_wg_blelloch(sdata, lid);
-        if (lid == 0u) scan_l1_buf[bid] = bsum;
+        if (gid < n_sys) val = sys_deg[gid];
+    } else {
+        const uint ebid = bid - sys_nb1;
+        if (ebid < env_nb1) {
+            const uint n_env = pg_cfg[PG_CFG_N_ENV];
+            const uint gid = ebid * (uint)PG_SCAN_WG + lid;
+            if (gid < n_env) val = env_deg[gid];
+        }
+    }
+    sdata[lid] = val;
+
+    pgame_wg_blelloch(sdata, &s_bsum, lid);
+
+    if (bid < sys_nb1) {
+        const uint n_sys = pg_cfg[PG_CFG_N_SYS];
+        const uint gid = bid * (uint)PG_SCAN_WG + lid;
+        if (lid == 0u) scan_l1_buf[bid] = s_bsum;
         if (gid < n_sys) sys_succs_begin[gid] = sdata[lid];
     } else {
         const uint ebid = bid - sys_nb1;
-        if (ebid >= env_nb1) return;
-        const uint n_env = pg_cfg[PG_CFG_N_ENV];
-        const uint gid = ebid * (uint)PG_SCAN_WG + lid;
-        sdata[lid] = (gid < n_env) ? env_deg[gid] : 0u;
-        const uint bsum = pgame_wg_blelloch(sdata, lid);
-        if (lid == 0u) scan_l1_buf[2u * sys_nb1 + ebid] = bsum;
-        if (gid < n_env) env_succs_begin[gid] = sdata[lid];
+        if (ebid < env_nb1) {
+            const uint n_env = pg_cfg[PG_CFG_N_ENV];
+            const uint gid = ebid * (uint)PG_SCAN_WG + lid;
+            if (lid == 0u) scan_l1_buf[2u * sys_nb1 + ebid] = s_bsum;
+            if (gid < n_env) env_succs_begin[gid] = sdata[lid];
+        }
     }
 }
 
@@ -426,6 +445,7 @@ __kernel void pgame_scan_l1(
     __global uint* scan_l2_buf
 ) {
     __local uint sdata[PG_SCAN_WG];
+    __local uint s_bsum;
     const uint lid     = (uint)get_local_id(0);
     const uint bid     = (uint)get_group_id(0);
     const uint sys_nb1 = pg_cfg[PG_CFG_SYS_NB1];
@@ -433,22 +453,32 @@ __kernel void pgame_scan_l1(
     const uint env_nb1 = pg_cfg[PG_CFG_ENV_NB1];
     const uint env_nb2 = pg_cfg[PG_CFG_ENV_NB2];
 
+    uint val = 0u;
     if (bid < sys_nb2) {
         const uint gid = bid * (uint)PG_SCAN_WG + lid;
-        sdata[lid] = (gid < sys_nb1) ? scan_l1_buf[gid] : 0u;
-        const uint bsum = pgame_wg_blelloch(sdata, lid);
-        if (lid == 0u) scan_l2_buf[bid] = bsum;
+        if (gid < sys_nb1) val = scan_l1_buf[gid];
+    } else {
+        const uint ebid = bid - sys_nb2;
+        if (ebid < env_nb2) {
+            const uint gid = ebid * (uint)PG_SCAN_WG + lid;
+            if (gid < env_nb1) val = scan_l1_buf[2u * sys_nb1 + gid];
+        }
+    }
+    sdata[lid] = val;
+
+    pgame_wg_blelloch(sdata, &s_bsum, lid);
+
+    if (bid < sys_nb2) {
+        const uint gid = bid * (uint)PG_SCAN_WG + lid;
+        if (lid == 0u) scan_l2_buf[bid] = s_bsum;
         if (gid < sys_nb1) scan_l1_buf[sys_nb1 + gid] = sdata[lid];
     } else {
         const uint ebid = bid - sys_nb2;
-        if (ebid >= env_nb2) return;
-        const uint gid = ebid * (uint)PG_SCAN_WG + lid;
-        const uint in_base  = 2u * sys_nb1;
-        const uint out_base = 2u * sys_nb1 + env_nb1;
-        sdata[lid] = (gid < env_nb1) ? scan_l1_buf[in_base + gid] : 0u;
-        const uint bsum = pgame_wg_blelloch(sdata, lid);
-        if (lid == 0u) scan_l2_buf[2u * (uint)PG_SCAN_WG + ebid] = bsum;
-        if (gid < env_nb1) scan_l1_buf[out_base + gid] = sdata[lid];
+        if (ebid < env_nb2) {
+            const uint gid = ebid * (uint)PG_SCAN_WG + lid;
+            if (lid == 0u) scan_l2_buf[2u * (uint)PG_SCAN_WG + ebid] = s_bsum;
+            if (gid < env_nb1) scan_l1_buf[2u * sys_nb1 + env_nb1 + gid] = sdata[lid];
+        }
     }
 }
 
@@ -457,20 +487,29 @@ __kernel void pgame_scan_l2(
     __global uint* scan_l2_buf
 ) {
     __local uint sdata[PG_SCAN_WG];
+    __local uint s_bsum;
     const uint lid = (uint)get_local_id(0);
     const uint bid = (uint)get_group_id(0);
 
+    uint val = 0u;
     if (bid == 0u) {
         const uint sys_nb2 = pg_cfg[PG_CFG_SYS_NB2];
-        sdata[lid] = (lid < sys_nb2) ? scan_l2_buf[lid] : 0u;
-        const uint total = pgame_wg_blelloch(sdata, lid);
-        if (lid == 0u) scan_l2_buf[4u * (uint)PG_SCAN_WG + 0u] = total;
+        if (lid < sys_nb2) val = scan_l2_buf[lid];
+    } else if (bid == 1u) {
+        const uint env_nb2 = pg_cfg[PG_CFG_ENV_NB2];
+        if (lid < env_nb2) val = scan_l2_buf[2u * (uint)PG_SCAN_WG + lid];
+    }
+    sdata[lid] = val;
+
+    pgame_wg_blelloch(sdata, &s_bsum, lid);
+
+    if (bid == 0u) {
+        const uint sys_nb2 = pg_cfg[PG_CFG_SYS_NB2];
+        if (lid == 0u) scan_l2_buf[4u * (uint)PG_SCAN_WG + 0u] = s_bsum;
         if (lid < sys_nb2) scan_l2_buf[(uint)PG_SCAN_WG + lid] = sdata[lid];
     } else if (bid == 1u) {
         const uint env_nb2 = pg_cfg[PG_CFG_ENV_NB2];
-        sdata[lid] = (lid < env_nb2) ? scan_l2_buf[2u * (uint)PG_SCAN_WG + lid] : 0u;
-        const uint total = pgame_wg_blelloch(sdata, lid);
-        if (lid == 0u) scan_l2_buf[4u * (uint)PG_SCAN_WG + 1u] = total;
+        if (lid == 0u) scan_l2_buf[4u * (uint)PG_SCAN_WG + 1u] = s_bsum;
         if (lid < env_nb2) scan_l2_buf[3u * (uint)PG_SCAN_WG + lid] = sdata[lid];
     }
 }
