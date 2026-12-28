@@ -9,14 +9,20 @@
 
 #include "omegaParityGames.h"
 
+#include <algorithm>
+#include <atomic>
 #include <cassert>
+#include <deque>
+#include <functional>
 #include <iomanip>
+#include <limits>
 #include <map>
-#include <queue>
 #include <memory>
+#include <mutex>
+#include <queue>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
-#include <functional>
 
 namespace {
     template <typename T>

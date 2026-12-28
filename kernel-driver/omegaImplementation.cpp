@@ -10,6 +10,12 @@
 #include "omegaImplementation.h"
 #include "omegaUtils.h"
 
+#include <deque>
+#include <fstream>
+#include <limits>
+#include <map>
+#include <tuple>
+
 
 namespace pFacesOmegaKernels{
 
